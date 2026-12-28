@@ -1,0 +1,990 @@
+{
+  "format": "fruchtfolgemanager-projekt",
+  "version": 1,
+  "blaetter": [
+    {
+      "name": "Biointensiv",
+      "tabelle": {
+        "saisons": 6,
+        "jahreszahlen": true,
+        "startjahr": 2027,
+        "komplex": false,
+        "mischfrucht": false,
+        "beete": [
+          {
+            "name": "Beet 1",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Rotkohl",
+              "Karotte",
+              "Erbse",
+              "Zucchini",
+              "Rote Bete",
+              "Feldsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.1",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Karotte",
+              "Erbse",
+              "Zucchini",
+              "Rote Bete",
+              "Feldsalat",
+              "Rotkohl"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.2",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Erbse",
+              "Zucchini",
+              "Rote Bete",
+              "Feldsalat",
+              "Rotkohl",
+              "Karotte"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.3",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Zucchini",
+              "Rote Bete",
+              "Feldsalat",
+              "Rotkohl",
+              "Karotte",
+              "Erbse"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.4",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Rote Bete",
+              "Feldsalat",
+              "Rotkohl",
+              "Karotte",
+              "Erbse",
+              "Zucchini"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.5",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Feldsalat",
+              "Rotkohl",
+              "Karotte",
+              "Erbse",
+              "Zucchini",
+              "Rote Bete"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Tomate",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate",
+              "Kopfsalat",
+              "Bohne"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.1",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Kopfsalat",
+              "Bohne",
+              "Tomate",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.2",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Bohne",
+              "Tomate",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate",
+              "Kopfsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          }
+        ]
+      },
+      "saisonplanung": {
+        "auswahl": [
+          {
+            "beet": "Beet 1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          }
+        ],
+        "groessen": [],
+        "jahre": {}
+      },
+      "saison": null
+    },
+    {
+      "name": "Mit Mischfrucht",
+      "tabelle": {
+        "saisons": 6,
+        "jahreszahlen": true,
+        "startjahr": 2027,
+        "komplex": false,
+        "mischfrucht": true,
+        "beete": [
+          {
+            "name": "Beet 1",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Rotkohl & Kopfsalat",
+              "Karotte & Steckzwiebel",
+              "Erbse",
+              "Zucchini & Kopfsalat",
+              "Rote Bete & Steckzwiebel",
+              "Feldsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.1",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Karotte & Steckzwiebel",
+              "Erbse",
+              "Zucchini & Kopfsalat",
+              "Rote Bete & Steckzwiebel",
+              "Feldsalat",
+              "Rotkohl & Kopfsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.2",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Erbse",
+              "Zucchini & Kopfsalat",
+              "Rote Bete & Steckzwiebel",
+              "Feldsalat",
+              "Rotkohl & Kopfsalat",
+              "Karotte & Steckzwiebel"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.3",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Zucchini & Kopfsalat",
+              "Rote Bete & Steckzwiebel",
+              "Feldsalat",
+              "Rotkohl & Kopfsalat",
+              "Karotte & Steckzwiebel",
+              "Erbse"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.4",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Rote Bete & Steckzwiebel",
+              "Feldsalat",
+              "Rotkohl & Kopfsalat",
+              "Karotte & Steckzwiebel",
+              "Erbse",
+              "Zucchini & Kopfsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.5",
+            "aufbauart": "Grundaufbau Kohl",
+            "zellen": [
+              "Feldsalat",
+              "Rotkohl & Kopfsalat",
+              "Karotte & Steckzwiebel",
+              "Erbse",
+              "Zucchini & Kopfsalat",
+              "Rote Bete & Steckzwiebel"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Tomate & Lauchzwiebel",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate & Lauchzwiebel",
+              "Kopfsalat",
+              "Bohne"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.1",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Kopfsalat",
+              "Bohne",
+              "Tomate & Lauchzwiebel",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate & Lauchzwiebel"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.2",
+            "aufbauart": "Grundaufbau",
+            "zellen": [
+              "Bohne",
+              "Tomate & Lauchzwiebel",
+              "Kopfsalat",
+              "Bohne",
+              "Tomate & Lauchzwiebel",
+              "Kopfsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          }
+        ]
+      },
+      "saisonplanung": {
+        "auswahl": [
+          {
+            "beet": "Beet 1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.4",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 4,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.5",
+            "saison": 5,
+            "kultur": 0,
+            "pflanze": "rote bete",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          }
+        ],
+        "groessen": [],
+        "jahre": {}
+      },
+      "saison": null
+    },
+    {
+      "name": "Mit Gründüngung",
+      "tabelle": {
+        "saisons": 4,
+        "jahreszahlen": true,
+        "startjahr": 2027,
+        "komplex": false,
+        "mischfrucht": false,
+        "beete": [
+          {
+            "name": "Beet 1",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Rotkohl",
+              "Karotte",
+              "Feldsalat",
+              "Phacelia"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.1",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Karotte",
+              "Feldsalat",
+              "Phacelia",
+              "Rotkohl"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.2",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Feldsalat",
+              "Phacelia",
+              "Rotkohl",
+              "Karotte"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 1.3",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Phacelia",
+              "Rotkohl",
+              "Karotte",
+              "Feldsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Tomate",
+              "Kopfsalat",
+              "Bohne",
+              "Phacelia"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.1",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Kopfsalat",
+              "Bohne",
+              "Phacelia",
+              "Tomate"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.2",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Bohne",
+              "Phacelia",
+              "Tomate",
+              "Kopfsalat"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          },
+          {
+            "name": "Beet 2.3",
+            "aufbauart": "Grundaufbau plus Gründüngung",
+            "zellen": [
+              "Phacelia",
+              "Tomate",
+              "Kopfsalat",
+              "Bohne"
+            ],
+            "breite": 1.2,
+            "laenge": 4.0
+          }
+        ]
+      },
+      "saisonplanung": {
+        "auswahl": [
+          {
+            "beet": "Beet 1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 0,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 1,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 2,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.1",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "rotkohl",
+            "monat": 5,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.2",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "karotte",
+            "monat": 4,
+            "monat_basis": null,
+            "werte": {}
+          },
+          {
+            "beet": "Beet 1.3",
+            "saison": 3,
+            "kultur": 0,
+            "pflanze": "feldsalat",
+            "monat": 8,
+            "monat_basis": null,
+            "werte": {}
+          }
+        ],
+        "groessen": [],
+        "jahre": {}
+      },
+      "saison": null
+    }
+  ],
+  "aktives_blatt": 0,
+  "pflanzen_todo": [
+    "Rotkohl",
+    "Karotte",
+    "Erbse",
+    "Zucchini",
+    "Rote Bete",
+    "Feldsalat",
+    "Tomate",
+    "Kopfsalat",
+    "Bohne"
+  ],
+  "aufgaben": [
+    {
+      "id": "9daefd1eaa014c23bddf7e3e65965457",
+      "datum": "2026-04-15",
+      "text": "Schnecken am Kopfsalat, nächstes Jahr früher absammeln",
+      "beet": "Beet 2.1"
+    },
+    {
+      "id": "a67763624bc5494d9ef45df9c6783686",
+      "datum": "2027-03-20",
+      "text": "Kompost auf dem Beet verteilen",
+      "beet": "Beet 1"
+    },
+    {
+      "id": "ace18469422d43039024529df95ced45",
+      "datum": "2027-05-15",
+      "text": "Kulturschutznetz über den Rotkohl legen",
+      "beet": "Beet 1"
+    },
+    {
+      "id": "43f18068cbdf4ff9bd46e482e9718abc",
+      "datum": "2027-06-05",
+      "text": "Tomaten anbinden und ausgeizen",
+      "beet": "Beet 2"
+    }
+  ],
+  "gespeichert": "2026-12-28T09:52:11"
+}

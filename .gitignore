@@ -1,0 +1,17 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Build-Ergebnisse (PyInstaller)
+build/
+dist/
+*.spec
+!installer/*.spec
+
+# Editor / System
+.idea/
+.vscode/
+Thumbs.db
+.DS_Store

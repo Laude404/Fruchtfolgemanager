@@ -1,0 +1,153 @@
+"""Verbindet die Pflanzenliste (View) mit dem Datenmodell: Pflanzen, Kulturdaten und Anbaudaten."""
+from __future__ import annotations
+
+import sqlite3
+from dataclasses import replace
+from typing import Callable
+
+from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QDialog, QMessageBox
+
+from models import anbaudaten as ad
+from models import kulturdaten as kd
+from models.pflanzendaten import ZEHRERTYPEN, Pflanzendaten
+from Views.listen_view import (
+    SP_ABSTAND,
+    SP_ANBAU_HINWEIS,
+    SP_REIHE,
+    SP_SAATMENGE,
+    SP_TIEFE,
+    PflanzeHinzufuegenDialog,
+    PflanzenlisteView,
+    PflanzenZeile,
+)
+
+FELD_BEZUG = "bezug"
+FELD_ANZUCHT = "anzucht"
+FELD_UEBERWINTERUNG = "ueberwinterung"
+FELD_HINWEIS = "hinweis"
+
+
+def neue_kulturdaten(alt: kd.Kulturdaten, feld: str, text: str) -> kd.Kulturdaten:
+    """Kulturdaten nach einer Eingabe in ein Feld. Fehlerhafte Eingabe: ValueError (ohne Qt testbar)."""
+    text = text.strip()
+    if feld == FELD_BEZUG:
+        if text not in (kd.PFLANZUNG, kd.SAAT):
+            raise ValueError(f"Bezug muss „{kd.PFLANZUNG}“ oder „{kd.SAAT}“ sein.")
+        # Direktsaat hat keine Anzucht
+        return replace(alt, bezug=text, anzucht=alt.anzucht if text == kd.PFLANZUNG else None)
+    if feld == FELD_ANZUCHT:
+        return replace(alt, anzucht=kd.spanne_lesen(text))
+    if feld == FELD_UEBERWINTERUNG:
+        return replace(alt, ueberwinterung=kd.monate_lesen(text))
+    if feld == FELD_HINWEIS:
+        return replace(alt, hinweis=text.replace(";", ","))
+    if feld.startswith("monat:"):
+        monat = int(feld.split(":")[1])
+        dauer = dict(alt.dauer)
+        tage = kd.spanne_lesen(text)
+        if tage is None:
+            dauer.pop(monat, None)
+        else:
+            dauer[monat] = tage
+        ueberwinterung = alt.ueberwinterung
+        if ueberwinterung == kd.ueberwinterung_vorschlag(alt.dauer):
+            ueberwinterung = kd.ueberwinterung_vorschlag(dauer)  # nicht von Hand geändert: mitführen
+        else:
+            ueberwinterung = ueberwinterung & set(dauer)  # Monat ohne Kulturdauer kann nicht überwintern
+        return replace(alt, dauer=dauer, ueberwinterung=frozenset(ueberwinterung))
+    raise ValueError(f"Unbekanntes Feld {feld}")
+
+
+class PflanzenlisteController:
+    def __init__(self, daten: Pflanzendaten, fenster,
+                 verwendet_in: Callable[[str], list[str]] | None = None,
+                 nach_aenderung: Callable[[], None] | None = None):
+        self.daten = daten
+        self.fenster = fenster
+        self.verwendet_in = verwendet_in or (lambda _name: [])  # Beete, in denen eine Pflanze steht
+        self.nach_aenderung = nach_aenderung or (lambda: None)  # Fruchtfolge- und Aussaattabelle neu prüfen
+        self.view = PflanzenlisteView()
+        self.view.neue_pflanze_gewuenscht.connect(self.neue_pflanze)
+        self.view.loeschen_gewuenscht.connect(self.pflanze_loeschen)
+        self.view.wert_geaendert.connect(self.wert_geaendert)
+        self.aktualisieren()
+
+    def aktualisieren(self) -> None:
+        self.view.zeige([self._zeile(p) for p in self.daten.pflanzen])
+
+    def _zeile(self, pflanze) -> PflanzenZeile:
+        zeile = PflanzenZeile(pflanze.name, pflanze.pflanzenfamilie, pflanze.zehrertyp)
+        daten = self.daten.kulturdaten_von(pflanze.name)
+        if daten is not None:
+            zeile.bezug = daten.bezug
+            zeile.anzucht = kd.spanne_text(daten.anzucht)
+            zeile.monate = {m: kd.spanne_text(t) for m, t in daten.dauer.items()}
+            zeile.ueberwinterung = kd.monate_text(daten.ueberwinterung)
+            zeile.quelle = daten.hinweis
+            zeile.hat_kulturdaten = bool(daten.dauer)
+        anbau = self.daten.anbaudaten_von(pflanze.name)
+        if anbau is not None:
+            zeile.anbau = {SP_REIHE: ad.spanne_text(anbau.reihenabstand), SP_ABSTAND: ad.spanne_text(anbau.abstand),
+                           SP_TIEFE: ad.spanne_text(anbau.saattiefe), SP_SAATMENGE: ad.spanne_text(anbau.saatmenge),
+                           SP_ANBAU_HINWEIS: anbau.hinweis}
+            zeile.hat_anbaudaten = anbau.reihenabstand is not None or anbau.saatmenge is not None
+        return zeile
+
+    def wert_geaendert(self, pflanze: str, feld: str, text: str) -> None:
+        """Eingabe in eine Zelle: prüfen und speichern, bei Fehler Hinweis und alter Wert."""
+        gruppe, _, feld = feld.partition(":")
+        try:
+            if gruppe == "kultur":
+                alt = self.daten.kulturdaten_von(pflanze) or kd.Kulturdaten(pflanze=pflanze)
+                self.daten.speichere_kulturdaten(neue_kulturdaten(alt, feld, text))
+            else:
+                alt = self.daten.anbaudaten_von(pflanze) or ad.Anbaudaten(pflanze=pflanze)
+                self.daten.speichere_anbaudaten(ad.neue_anbaudaten(alt, feld, text))
+        except (ValueError, sqlite3.Error) as fehler:
+            meldung = str(fehler)
+            QTimer.singleShot(0, lambda: QMessageBox.warning(
+                self.fenster, "Wert nicht gespeichert", f"{pflanze}: {meldung}"))
+        # Später neu zeichnen: Das Signal kommt aus der Tabellenzelle, die dabei ersetzt wird.
+        QTimer.singleShot(0, self.aktualisieren)
+        QTimer.singleShot(0, self.nach_aenderung)
+
+    def neue_pflanze(self) -> None:
+        dialog = PflanzeHinzufuegenDialog(
+            familien=self.daten.familien,
+            zehrertypen=ZEHRERTYPEN,
+            pruefer=self.daten.pruefe_neue_pflanze,
+            parent=self.fenster,
+        )
+        if dialog.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            self.daten.fuege_pflanze_hinzu(*dialog.eingabe())
+        except (ValueError, sqlite3.Error) as fehler:  # sqlite3.Error: Datenbank nicht beschreibbar
+            QMessageBox.warning(self.fenster, "Pflanze nicht gespeichert", str(fehler))
+            return
+        self.aktualisieren()
+
+    def pflanze_loeschen(self, name: str) -> None:
+        beete = self.verwendet_in(name)
+        if beete:
+            QMessageBox.warning(
+                self.fenster, "Pflanze wird verwendet",
+                f"„{name}“ steht in der Fruchtfolgetabelle ({', '.join(beete)}).\n"
+                "Bitte zuerst dort entfernen, dann kann sie gelöscht werden.",
+            )
+            return
+        antwort = QMessageBox.question(
+            self.fenster, "Pflanze löschen",
+            f"„{name}“ aus der Pflanzenliste löschen?",
+            QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+            QMessageBox.StandardButton.No,
+        )
+        if antwort != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            self.daten.loesche_pflanze(name)
+        except (ValueError, sqlite3.Error) as fehler:
+            QMessageBox.warning(self.fenster, "Pflanze nicht gelöscht", str(fehler))
+            return
+        self.aktualisieren()

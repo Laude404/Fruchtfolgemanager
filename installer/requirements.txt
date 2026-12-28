@@ -1,0 +1,2 @@
+# Nur zum Bauen des Installers, zusätzlich zu ../requirements.txt
+pyinstaller==6.22.3

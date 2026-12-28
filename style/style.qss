@@ -1,0 +1,576 @@
+/* Vorlage des Stylesheets. Platzhalter wie @g1 oder @primaer ersetzt Views/theme.py durch die
+   Farben des hellen oder dunklen Modus (style/themes/salbei.json).
+   Regeln: 3 Schriftgrößen (@schrift_klein, @schrift_mittel, @schrift_gross), 3 Abstände
+   (@abstand_klein, @abstand_mittel, @abstand_gross), Ecken @radius_feld und @radius_karte.
+   Grün (@primaer) nur für Bedienbares, Trennung über Abstand statt dicker Linien. */
+
+QWidget {
+    color: @g4;
+    font-size: @schrift_klein;
+}
+
+QMainWindow, QStatusBar, QDialog, QMessageBox, QInputDialog {
+    background-color: @g0;
+    color: @g4;
+}
+QMessageBox QLabel, QInputDialog QLabel {
+    background-color: transparent;
+    color: @g4;
+}
+QStatusBar {
+    color: @g3;
+}
+QToolTip {
+    background-color: @g4;
+    color: @g1;
+    border: none;
+    padding: @abstand_klein @abstand_mittel;
+}
+
+/* --- Menüleiste und Menüs ------------------------------------------------------------ */
+QMenuBar {
+    background-color: @g0;
+    color: @g4;
+    padding: @abstand_klein @abstand_mittel;
+    border-bottom: 1px solid @g2;  /* durchgehende Linie über die ganze Fensterbreite (auch über dem ToDo-Dock) */
+}
+QMenuBar::item {
+    background-color: transparent;
+    padding: @abstand_klein @abstand_mittel;
+    border-radius: @radius_feld;
+}
+QMenuBar::item:selected {
+    background-color: @hover_leiste;
+}
+QMenu {
+    background-color: @g1;
+    color: @g4;
+    border: 1px solid @g2;
+    border-radius: @radius_karte;
+    padding: @abstand_klein;
+}
+QMenu::item {
+    background-color: transparent;
+    padding: @abstand_klein @abstand_gross;
+    border-radius: @radius_feld;
+}
+QMenu::item:selected {
+    background-color: @hover;
+    color: @g4;
+}
+QMenu::item:disabled {
+    color: @g3;
+}
+QMenu::separator {
+    height: 1px;
+    background: @g2;
+    margin: @abstand_klein @abstand_mittel;
+}
+QMenu::indicator:checked {
+    image: url(@haken);
+    background-color: @primaer;
+    border-radius: @radius_feld;
+    width: 14px;
+    height: 14px;
+}
+QToolButton#theme_schalter {
+    background-color: @g2;
+    color: @g4;
+    border: none;
+    border-radius: @radius_karte;
+    padding: @abstand_klein @abstand_mittel;
+    margin: 0px @abstand_mittel;
+}
+QToolButton#theme_schalter:hover {
+    background-color: @hover;
+}
+
+/* --- Haupt-Tabs ------------------------------------------------------------------------ */
+QTabWidget::pane {
+    border: none;
+    background-color: @g0;
+}
+QTabWidget::tab-bar {
+    left: @abstand_mittel;
+}
+QTabBar {
+    background: transparent;
+}
+QTabBar::tab {
+    background: transparent;
+    color: @g3;
+    font-size: @schrift_mittel;
+    padding: @abstand_mittel @abstand_gross;
+    margin-right: @abstand_klein;
+    border: none;
+    border-top-left-radius: @radius_karte;
+    border-top-right-radius: @radius_karte;
+}
+QTabBar::tab:selected {
+    background: @g1;
+    color: @g4;
+    font-weight: 600;
+}
+QTabBar::tab:hover:!selected {
+    background: @hover_leiste;
+    color: @g4;
+}
+
+/* Tabellenblätter unter der Fruchtfolgetabelle (wie in Excel), kleiner als die Haupt-Tabs */
+QTabBar#blatt_leiste::tab {
+    font-size: @schrift_klein;
+    padding: @abstand_klein @abstand_gross;
+    margin: 0px @abstand_klein 0px 0px;
+    border-radius: @radius_feld;
+    border-bottom: 2px solid transparent;
+}
+QTabBar#blatt_leiste::tab:selected {
+    background: @g0;
+    border-bottom: 2px solid @primaer;
+}
+
+/* --- Cards ----------------------------------------------------------------------------- */
+QFrame#karte {
+    background-color: @g1;
+    border: 1px solid @karte_rand;
+    border-radius: @radius_karte;
+}
+/* Bereich, in dem der aktuelle Schritt des Tutorials stattfindet */
+QFrame#karte[tutorial="true"] {
+    border: 2px solid @primaer;
+}
+QFrame#kartenschatten {
+    background-color: @g1;
+    border-radius: @radius_karte;
+}
+QFrame#karte QWidget#todo_panel, QFrame#karte QWidget#aussaat_panel {
+    background-color: transparent;
+}
+QLabel#titel {
+    font-size: @schrift_mittel;
+    font-weight: 600;
+    background: transparent;
+}
+QLabel#seitentitel {
+    font-size: @schrift_gross;
+    font-weight: 600;
+}
+QLabel#leise {
+    color: @g3;
+    background: transparent;
+}
+QLabel {
+    background: transparent;
+}
+QLabel#hinweis_warnung {
+    background-color: @warn_flaeche;
+    border-left: 3px solid @warnung;
+    border-radius: @radius_feld;
+    padding: @abstand_klein @abstand_mittel;
+    color: @g4;
+}
+QLabel#tutorial_hinweis {
+    font-weight: 600;
+}
+QLabel#tutorial_erledigt {
+    font-weight: 600;
+    color: @primaer;
+}
+QLabel#fehlertext {
+    color: @fehler;
+}
+QLabel#kulturen_grund {
+    color: @warnung_text;
+}
+QSplitter::handle {
+    background: transparent;
+}
+/* Aufklappbare Card (Arbeitskalender): der Titel ist ein Knopf */
+QToolButton#klapp_titel {
+    font-size: @schrift_mittel;
+    font-weight: 600;
+    color: @g4;
+    background: transparent;
+    border: none;
+    border-radius: @radius_feld;
+    padding: 0px @abstand_klein;
+}
+QToolButton#klapp_titel:hover {
+    background-color: @hover;
+}
+/* Inhalt der Seiten-Cards (Filter, Einstellungen): scrollt, ohne eigenen Hintergrund */
+QScrollArea#seiten_scroll, QScrollArea#seiten_scroll > QWidget > QWidget {
+    background: transparent;
+    border: none;
+}
+QDockWidget {
+    color: @g4;
+}
+QDockWidget::title {
+    background-color: @g0;
+    padding: @abstand_mittel @abstand_gross;
+}
+QWidget#todo_panel, QWidget#aussaat_panel {
+    background-color: @g1;
+}
+
+/* Farbfelder der Legenden */
+QLabel[farbfeld="true"] {
+    border-radius: @radius_feld;
+    min-width: 14px;
+    max-width: 14px;
+    min-height: 14px;
+    max-height: 14px;
+}
+QLabel#farbe_anzucht { background-color: @anzucht; }
+QLabel#farbe_beetstart { background-color: @beetstart; }
+QLabel#farbe_im_beet { background-color: @im_beet; }
+QLabel#farbe_ernte { background-color: @ernte; }
+QLabel#farbe_waehlbar { background-color: @zweit_leise; border: 1px solid @g2; }
+QLabel#farbe_gewaehlt { background-color: @zweit_flaeche; }
+QLabel#farbe_fehlt { background-color: @warn_flaeche; }
+
+/* --- Knöpfe ---------------------------------------------------------------------------- */
+QPushButton {
+    background-color: @primaer;
+    color: @primaer_text;
+    border: none;
+    border-radius: @radius_feld;
+    padding: @abstand_klein @abstand_gross;
+    min-height: 20px;
+    font-weight: 600;
+}
+QPushButton:hover {
+    background-color: @primaer_hover;
+}
+QPushButton:disabled {
+    background-color: @g2;
+    color: @g3;
+}
+QPushButton#zweit {
+    background-color: transparent;
+    color: @g4;
+    border: 1px solid @g2;
+    font-weight: normal;
+}
+QPushButton#zweit:hover {
+    background-color: @hover;
+}
+/* Knopf, der wie ein Link aussieht (Tutorial: Beispielprojekt) */
+QPushButton#link {
+    background-color: transparent;
+    color: @primaer;
+    padding: 0px;
+    font-weight: normal;
+    text-decoration: underline;
+}
+/* Pfeile ◀ ▶ (Monat blättern): schmal, wie ein Zweitknopf */
+QPushButton#pfeil {
+    background-color: transparent;
+    color: @g4;
+    border: 1px solid @g2;
+    font-weight: normal;
+    padding: @abstand_klein 0px;
+}
+QPushButton#pfeil:hover {
+    background-color: @hover;
+}
+QPushButton#pfeil:disabled {
+    color: @g3;
+    background-color: transparent;
+}
+QPushButton#plus_beet {
+    background-color: transparent;
+    color: @primaer;
+    border: none;
+    padding: @abstand_klein @abstand_mittel;
+    text-align: left;
+}
+QPushButton#plus_beet:hover {
+    background-color: @primaer_flaeche;
+}
+QPushButton#blatt_neu {
+    background-color: transparent;
+    color: @primaer;
+    border: 1px solid @g2;
+    padding: 0px @abstand_mittel;
+    min-width: 0px;
+}
+QPushButton#blatt_neu:hover {
+    background-color: @primaer_flaeche;
+}
+
+/* Umschalter (z. B. Saisons | Jahre) */
+QWidget#umschalter {
+    background-color: @g2;
+    border-radius: @radius_karte;
+}
+QPushButton#segment {
+    background-color: transparent;
+    color: @g3;
+    font-weight: normal;
+    padding: @abstand_klein @abstand_mittel;
+    min-height: 16px;
+}
+QPushButton#segment:hover {
+    color: @g4;
+}
+QPushButton#segment:checked {
+    background-color: @g1;
+    color: @g4;
+    font-weight: 600;
+}
+
+/* --- Eingabefelder --------------------------------------------------------------------- */
+QLineEdit, QComboBox, QSpinBox, QDoubleSpinBox, QDateEdit {
+    background-color: @eingabe;
+    color: @g4;
+    border: 1px solid @g2;
+    border-radius: @radius_feld;
+    padding: @abstand_klein @abstand_mittel;
+    min-height: 18px;
+    selection-background-color: @zweit_flaeche;
+    selection-color: @g4;
+}
+QLineEdit:hover, QComboBox:hover, QSpinBox:hover, QDoubleSpinBox:hover, QDateEdit:hover {
+    border-color: @g3;
+}
+QLineEdit:focus, QComboBox:focus, QSpinBox:focus, QDoubleSpinBox:focus, QDateEdit:focus {
+    border-color: @primaer;
+}
+QLineEdit:disabled, QComboBox:disabled, QSpinBox:disabled, QDoubleSpinBox:disabled, QDateEdit:disabled {
+    color: @g3;
+    background-color: @g1;
+}
+QSpinBox[warnung="true"] {
+    background-color: @warn_flaeche;
+    border-color: @warnung;
+}
+QAbstractSpinBox::up-button, QAbstractSpinBox::down-button {
+    subcontrol-origin: border;
+    width: 18px;
+    border: none;
+    background: transparent;
+}
+QAbstractSpinBox::up-button {
+    subcontrol-position: top right;
+}
+QAbstractSpinBox::down-button {
+    subcontrol-position: bottom right;
+}
+QAbstractSpinBox::up-button:hover, QAbstractSpinBox::down-button:hover {
+    background: @hover;
+    border-radius: @radius_feld;
+}
+QAbstractSpinBox::up-arrow {
+    image: url(@pfeil_hoch);
+    width: 10px;
+    height: 10px;
+}
+QAbstractSpinBox::down-arrow {
+    image: url(@pfeil);
+    width: 10px;
+    height: 10px;
+}
+/* Alle Dropdowns gleich: Liste klappt unter dem Feld auf, ohne Pfeil-Leisten oben und unten
+   (sonst öffnet Fusion nicht editierbare Dropdowns als Menü über dem Feld). */
+QComboBox {
+    combobox-popup: 0;
+}
+QComboBox::drop-down {
+    border: none;
+    width: 20px;
+}
+QComboBox::down-arrow {
+    image: url(@pfeil);
+    width: 12px;
+    height: 12px;
+}
+QComboBox QAbstractItemView {
+    background-color: @g1;
+    color: @g4;
+    border: 1px solid @g2;
+    selection-background-color: @hover;
+    selection-color: @g4;
+    outline: 0px;
+}
+QComboBox QLineEdit {
+    border: none;
+    padding: 0px;
+    background-color: transparent;
+}
+
+/* Datumsfeld mit Kalender (z. B. Fenster „Neue Aufgabe“): sieht aus wie die Dropdowns */
+QDateEdit::drop-down {
+    subcontrol-origin: border;
+    subcontrol-position: top right;
+    border: none;
+    width: 20px;
+}
+QDateEdit::down-arrow {
+    image: url(@pfeil);
+    width: 12px;
+    height: 12px;
+}
+QCalendarWidget {
+    background-color: @g1;
+}
+QCalendarWidget QWidget#qt_calendar_navigationbar {
+    background-color: @g1;
+    border-bottom: 1px solid @g2;
+}
+QCalendarWidget QToolButton {
+    background-color: transparent;
+    color: @g4;
+    border: none;
+    border-radius: @radius_feld;
+    padding: @abstand_klein @abstand_mittel;
+    font-weight: 600;
+}
+QCalendarWidget QToolButton:hover {
+    background-color: @hover;
+}
+QCalendarWidget QToolButton::menu-indicator {
+    image: none;
+}
+QCalendarWidget QSpinBox {
+    min-height: 16px;
+    padding: 0px @abstand_klein;
+}
+QCalendarWidget QAbstractItemView {
+    background-color: @g1;
+    color: @g4;
+    selection-background-color: @primaer;
+    selection-color: @primaer_text;
+    outline: 0px;
+}
+QCalendarWidget QAbstractItemView:disabled {
+    color: @g3;
+}
+
+QCheckBox {
+    spacing: @abstand_mittel;
+    background: transparent;
+}
+QCheckBox::indicator {
+    width: 14px;
+    height: 14px;
+    border: 1px solid @g3;
+    border-radius: @radius_feld;
+    background-color: @g1;
+}
+QCheckBox::indicator:hover {
+    border-color: @primaer;
+}
+QCheckBox::indicator:checked {
+    background-color: @primaer;
+    border-color: @primaer;
+    image: url(@haken);
+}
+
+/* Text zum Lesen und Kopieren (Fehlerbericht) */
+QPlainTextEdit#bericht {
+    background-color: @eingabe;
+    color: @g4;
+    border: 1px solid @g2;
+    border-radius: @radius_feld;
+    padding: @abstand_klein;
+    selection-background-color: @zweit_flaeche;
+    selection-color: @g4;
+}
+
+/* --- Tabellen und Listen --------------------------------------------------------------- */
+QTableView, QTableWidget, QTreeView, QTreeWidget, QListView {
+    background-color: @g1;
+    color: @g4;
+    border: none;
+    gridline-color: @g2;
+    selection-background-color: @zweit_flaeche;
+    selection-color: @g4;
+    outline: 0px;
+}
+/* Kein ::item-Stil für Tabellen: er würde die Zellfarben (Warnung, Aufbauart) überdecken.
+   Die feinen Linien zwischen den Zeilen und Spalten zeichnet Views/bausteine.py (HoverDelegate). */
+QTableView::item:selected, QTreeView::item:selected {
+    background-color: @zweit_flaeche;
+    color: @g4;
+}
+QTreeView::item:hover {
+    background-color: @hover;
+}
+QHeaderView {
+    background-color: @g1;
+}
+QHeaderView::section {
+    background-color: @g1;
+    color: @g3;
+    font-weight: 600;
+    border: none;
+    border-bottom: 1px solid @g2;
+    border-right: 1px solid @g2;  /* senkrechte Linien wie in den Zellen (Views/bausteine.py) */
+    padding: @abstand_klein @abstand_mittel;
+}
+QTableCornerButton::section {
+    background-color: @g1;
+    border: none;
+}
+QScrollBar:vertical {
+    background: transparent;
+    width: 10px;
+    margin: 0px;
+}
+QScrollBar:horizontal {
+    background: transparent;
+    height: 10px;
+    margin: 0px;
+}
+QScrollBar::handle:vertical, QScrollBar::handle:horizontal {
+    background: @g2;
+    border-radius: @radius_feld;
+    min-height: 24px;
+    min-width: 24px;
+}
+QScrollBar::handle:vertical:hover, QScrollBar::handle:horizontal:hover {
+    background: @g3;
+}
+QScrollBar::add-line, QScrollBar::sub-line {
+    width: 0px;
+    height: 0px;
+}
+QScrollBar::add-page, QScrollBar::sub-page {
+    background: transparent;
+}
+
+/* --- Editoren in den Tabellenzellen: kompakt, grüner Rahmen zeigt die Bearbeitung --------- */
+QComboBox#zellen_editor, QLineEdit#zellen_editor, QDoubleSpinBox#zellen_editor, QSpinBox#zellen_editor {
+    margin: 0px;
+    padding: 0px @abstand_klein;
+    min-height: 22px;
+    border: 1px solid @primaer;
+    border-radius: @radius_feld;
+    background-color: @g1;
+}
+QFrame#kulturen_editor {
+    background-color: @g1;
+    border: 1px solid @primaer;
+    border-radius: @radius_karte;
+}
+QFrame#kulturen_editor QComboBox {
+    margin: 0px;
+    padding: 0px @abstand_klein;
+    min-height: 22px;
+}
+QFrame#kulturen_editor QComboBox[warnung="true"] {
+    background-color: @warn_flaeche;
+    border-color: @warnung;
+}
+/* Pflanze gewählt, Beetstart fehlt noch: grüner Rahmen zeigt, dass hier eine Eingabe nötig ist */
+QFrame#kulturen_editor QComboBox[aktion="true"] {
+    border: 2px solid @primaer;
+    background-color: @primaer_flaeche;
+}
+QFrame#kulturen_editor QPushButton {
+    margin: 0px;
+    min-width: 0px;
+    padding: 2px @abstand_mittel;
+}

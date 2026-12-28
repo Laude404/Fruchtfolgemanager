@@ -1,0 +1,38 @@
+{
+  "name": "Salbei",
+  "beschreibung": "Kühles, ruhiges Grün-Grau.",
+  "hell": {
+    "g0": "#eef1ec",
+    "g1": "#ffffff",
+    "g2": "#e2e7df",
+    "g3": "#6b7467",
+    "g4": "#1a1f19",
+    "primaer": "#3a7d45",
+    "zweit": "#3f78a8",
+    "warnung": "#c97a12",
+    "fehler": "#b3261e",
+    "markierung": "#f2d04b",
+    "anzucht": "#cfe0ee",
+    "im_beet": "#d5e8d4",
+    "ernte": "#e9a94f",
+    "aufbau": ["#d3e4ee", "#d6e9d2", "#e3d9ee", "#efe3c9"],
+    "schatten": true
+  },
+  "dunkel": {
+    "g0": "#121511",
+    "g1": "#1c201b",
+    "g2": "#2b312a",
+    "g3": "#9aa396",
+    "g4": "#f2f5f0",
+    "primaer": "#62b46e",
+    "zweit": "#7aaedb",
+    "warnung": "#e0a24a",
+    "fehler": "#f2a59f",
+    "markierung": "#8f7a1f",
+    "anzucht": "#2b4558",
+    "im_beet": "#2b4530",
+    "ernte": "#a8732a",
+    "aufbau": ["#2a3d48", "#2d4330", "#3a3247", "#4a4030"],
+    "schatten": false
+  }
+}

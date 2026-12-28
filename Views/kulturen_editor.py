@@ -1,0 +1,273 @@
+"""Editor einer Saison-Zelle bei "Mehrere Kulturen pro Saison" (nur Darstellung und Eingabe).
+
+Öffnet sich in der Zelle der Fruchtfolgetabelle (Doppelklick oder Taste) und zeigt die Kulturen
+untereinander, je Kultur ein Pflanzen- und ein Beetstart-Dropdown, darunter "+ Kultur" und "− Kultur".
+Jede Auswahl wird sofort gemeldet; der Controller schreibt die Zelle, danach baut sich der Editor
+aus dem neuen Zustand (ZellenZustand) wieder auf.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from typing import Callable
+
+from PyQt6 import sip
+from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtWidgets import (
+    QApplication,
+    QComboBox,
+    QGridLayout,
+    QHBoxLayout,
+    QLabel,
+    QPushButton,
+    QVBoxLayout,
+)
+
+from models.kulturdaten import MONATE
+from Views.zellen_editor import PflanzenSuche, ZellenEditor
+
+KEIN_MONAT = 0  # Eintrag "–" im Monats-Dropdown
+
+
+@dataclass
+class EditorKultur:
+    """Eine Kultur im Zellen-Editor (vom Controller berechnet)."""
+    name: str | None                     # None = leere Zelle, erste Pflanze noch nicht gewählt
+    name_optionen: list[str] = field(default_factory=list)
+    monat: int | None = None
+    monat_optionen: list[int] = field(default_factory=list)
+    monat_fest: bool = False             # Überwinterer aus dem Vorjahr: Monat nicht änderbar
+    warnung: str = ""                    # Gründe "nicht empfohlen"
+
+
+@dataclass
+class ZellenZustand:
+    kulturen: list[EditorKultur]
+    neue_optionen: list[str] = field(default_factory=list)  # Pflanzen für "+ Kultur"
+    neue_hinweis: str = ""               # z. B. "Beetstart ab Jun"
+    hinzufuegen: bool = False
+    grund: str = ""                      # warum keine weitere Kultur möglich ist
+    alle_namen: list[str] = field(default_factory=list)  # Suche der ersten Pflanze (alle Pflanzen)
+
+
+class _Zeile:
+    def __init__(self, pflanze: QComboBox, monat: QComboBox, suche: PflanzenSuche):
+        self.pflanze = pflanze
+        self.monat = monat
+        self.suche = suche
+
+
+class KulturenEditor(ZellenEditor):
+    pflanze_gewaehlt = pyqtSignal(int, str)   # Kultur-Nr. (0 = erste), Pflanzenname
+    monat_gewaehlt = pyqtSignal(int, int)     # Kultur-Nr., Monat 1-12 (0 = keiner)
+    kultur_entfernen = pyqtSignal()           # letzte Kultur entfernen
+
+    def __init__(self, abruf: Callable[[], ZellenZustand], parent=None):
+        super().__init__(abruf, parent)
+        self._zeilen: list[_Zeile] = []
+        self._neue_zeile = False  # "+ Kultur" gedrückt, Pflanze noch nicht gewählt
+        self._anzahl = -1         # Anzahl Kulturen beim letzten Aufbau
+        self._gemeldet: dict[int, str] = {}  # Kultur-Nr. -> zuletzt gemeldete Pflanze (nicht doppelt melden)
+
+        self._raster = QGridLayout()
+        self._raster.setContentsMargins(0, 0, 0, 0)
+        self._raster.setHorizontalSpacing(4)
+        self._raster.setVerticalSpacing(3)
+        self._raster.setColumnStretch(0, 3)
+        self._raster.setColumnStretch(1, 2)
+
+        self.btn_plus = QPushButton("+ Kultur")
+        self.btn_minus = QPushButton("− Kultur")
+        self.btn_minus.setToolTip("Letzte Kultur der Saison entfernen")
+        # Die Knöpfe nehmen keinen Fokus: Wird ein Widget mit Fokus deaktiviert, gibt Qt den Fokus weiter,
+        # die Tabelle wertet das wie Tab und schließt den Editor (führte unter Windows zum Absturz).
+        for knopf in (self.btn_plus, self.btn_minus):
+            knopf.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.btn_plus.clicked.connect(self._plus)
+        self.btn_minus.clicked.connect(self._minus)
+        self.grund = QLabel("")
+        self.grund.setObjectName("kulturen_grund")
+        self.grund.setWordWrap(True)
+        knoepfe = QHBoxLayout()
+        knoepfe.setContentsMargins(0, 0, 0, 0)
+        knoepfe.addWidget(self.btn_plus)
+        knoepfe.addWidget(self.btn_minus)
+        knoepfe.addStretch()
+
+        layout = QVBoxLayout(self)
+        layout.setContentsMargins(4, 4, 4, 4)
+        layout.setSpacing(3)
+        layout.addLayout(self._raster)
+        layout.addLayout(knoepfe)
+        layout.addWidget(self.grund)
+
+    # --- Aufbau ------------------------------------------------------------
+    def _neu_aufbauen(self) -> None:
+        self._zustand = self._abruf()
+        self._gemeldet.clear()
+        anzahl = len(self._zustand.kulturen)
+        if anzahl != self._anzahl:
+            self._neue_zeile = False
+        self._anzahl = anzahl
+        self._zeigen()
+
+    def _zeigen(self) -> None:
+        z = self._zustand
+        noetig = len(z.kulturen) + (1 if self._neue_zeile else 0)
+        while len(self._zeilen) < noetig:
+            self._zeile_anlegen(len(self._zeilen))
+        while len(self._zeilen) > noetig:
+            zeile = self._zeilen.pop()
+            zeile.suche.schliessen()
+            # Fokus vorher umsetzen: Verschwindet das Widget mit Fokus, gibt Qt ihn weiter und die
+            # Tabelle schließt den Editor (wie beim Ausgrauen, siehe __init__).
+            fokus = QApplication.focusWidget()
+            if fokus is not None and fokus in (zeile.pflanze, zeile.monat, zeile.pflanze.lineEdit()):
+                self._zeilen[0].pflanze.setFocus()
+            for widget in (zeile.pflanze, zeile.monat):
+                self._raster.removeWidget(widget)
+                widget.hide()
+                widget.deleteLater()
+
+        for k, kultur in enumerate(z.kulturen):
+            self._pflanze_fuellen(self._zeilen[k].pflanze, k, kultur)
+            self._monat_fuellen(self._zeilen[k].monat, kultur)
+        if self._neue_zeile:
+            neu = self._zeilen[-1]
+            self._pflanze_fuellen(neu.pflanze, len(z.kulturen), EditorKultur(None, z.neue_optionen))
+            self._monat_fuellen(neu.monat, EditorKultur(None))
+
+        erste_leer = z.kulturen and z.kulturen[0].name is None
+        self.setFocusProxy(self._zeilen[0].pflanze)
+        self._aktivieren(self.btn_plus, z.hinzufuegen and not self._neue_zeile)
+        self.btn_plus.setToolTip("Weitere Kultur nach der Ernte in dieser Saison planen" if z.hinzufuegen
+                                 else z.grund)
+        self._aktivieren(self.btn_minus, self._neue_zeile or len(z.kulturen) > 1)
+        if self._neue_zeile:
+            self.grund.setText(f"{len(z.neue_optionen)} Pflanzen passen. {z.neue_hinweis}".strip())
+        elif erste_leer:
+            self.grund.setText(f"{len(z.kulturen[0].name_optionen)} Pflanzen passen als Fruchtfolgeglied.")
+        else:
+            self.grund.setText("" if z.hinzufuegen else z.grund)
+        self.grund.setVisible(bool(self.grund.text()))
+        self._groesse_anpassen()
+
+    def _aktivieren(self, widget, an: bool) -> None:
+        """Wie setEnabled, aber den Fokus vorher in die erste Pflanzen-Auswahl holen (siehe __init__)."""
+        if not an and widget.hasFocus() and self._zeilen and widget is not self._zeilen[0].pflanze:
+            self._zeilen[0].pflanze.setFocus()
+        widget.setEnabled(an)
+
+    def _zeile_anlegen(self, k: int) -> None:
+        pflanze = QComboBox(self)
+        monat = QComboBox(self)
+        for combo in (pflanze, monat):
+            combo.setObjectName("kulturen_combo")
+            combo.setMaxVisibleItems(10)
+            combo.view().setVerticalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOn)
+        pflanze.setEditable(True)  # Pflanze kann eingetippt und gesucht werden
+        pflanze.setInsertPolicy(QComboBox.InsertPolicy.NoInsert)
+        suche = PflanzenSuche(pflanze)
+        suche.gewaehlt.connect(lambda name, nr=k: self._melden(nr, name))
+        pflanze.activated.connect(lambda i, nr=k, c=pflanze: self._melden(nr, c.itemData(i)))
+        monat.activated.connect(lambda _i, nr=k, c=monat: self._monat(nr, c))
+        self._raster.addWidget(pflanze, k, 0)
+        self._raster.addWidget(monat, k, 1)
+        pflanze.show()
+        monat.show()
+        self._zeilen.append(_Zeile(pflanze, monat, suche))
+
+    def _pflanze_fuellen(self, combo: QComboBox, k: int, kultur: EditorKultur) -> None:
+        combo.blockSignals(True)
+        combo.clear()
+        for name in kultur.name_optionen:
+            combo.addItem(name, name)
+        if kultur.name is not None:
+            index = combo.findData(kultur.name)
+            if index < 0:  # nicht empfohlen, bleibt aber sichtbar gewählt
+                combo.addItem(kultur.name, kultur.name)
+                index = combo.count() - 1
+            combo.setCurrentIndex(index)
+        else:
+            combo.setCurrentIndex(-1)
+        combo.setEditText(kultur.name or "")
+        combo.lineEdit().setPlaceholderText("Pflanze tippen oder wählen")
+        # Erste Kultur (Fruchtfolgeglied): Suche in allen Pflanzen, eine unpassende wird orange markiert
+        # wie in der einfachen Tabelle. Weitere Kulturen: nur die vorgefilterten Pflanzen.
+        zeile = self._zeilen[k] if k < len(self._zeilen) else None
+        if zeile is not None and zeile.pflanze is combo:
+            zeile.suche.quelle = list(self._zustand.alle_namen if k == 0 else kultur.name_optionen)
+        tipp = (f"{len(kultur.name_optionen)} Pflanzen passen" if k > 0 or kultur.name is None
+                else f"Fruchtfolgeglied der Saison, {len(kultur.name_optionen)} Pflanzen passen")
+        tipp += ("\nTippen sucht in allen Pflanzen, unpassende werden orange markiert" if k == 0
+                 else "\nTippen sucht in diesen Pflanzen")
+        if kultur.warnung:
+            tipp += "\nNicht empfohlen:\n- " + kultur.warnung
+        combo.setToolTip(tipp)
+        combo.setProperty("warnung", bool(kultur.warnung))  # Farbe aus dem Theme (style.qss)
+        combo.style().unpolish(combo)
+        combo.style().polish(combo)
+        combo.blockSignals(False)
+
+    def _monat_fuellen(self, combo: QComboBox, kultur: EditorKultur) -> None:
+        combo.blockSignals(True)
+        combo.clear()
+        aktion = False  # grüner Rahmen: Pflanze gewählt, Beetstart fehlt noch
+        if kultur.name is None:
+            combo.addItem("Beetstart", KEIN_MONAT)
+            self._aktivieren(combo, False)
+        elif kultur.monat_fest:
+            combo.addItem(f"{MONATE[kultur.monat - 1]} (Vorjahr)" if kultur.monat else "Vorjahr", kultur.monat)
+            self._aktivieren(combo, False)
+            combo.setToolTip("Überwinterer: im Vorjahr gepflanzt oder gesät")
+        else:
+            combo.addItem("– Monat –", KEIN_MONAT)
+            optionen = list(kultur.monat_optionen)
+            if kultur.monat and kultur.monat not in optionen:
+                optionen = sorted(optionen + [kultur.monat])  # gewählter Monat bleibt sichtbar
+            for monat in optionen:
+                combo.addItem(MONATE[monat - 1], monat)
+            combo.setCurrentIndex(max(0, combo.findData(kultur.monat or KEIN_MONAT)))
+            self._aktivieren(combo, bool(optionen))
+            aktion = not kultur.monat and bool(optionen)
+            combo.setToolTip("Bitte den Beetstart wählen: Monat der Pflanzung oder Direktsaat" if aktion
+                             else "Beetstart: Monat der Pflanzung oder Direktsaat" if kultur.monat_optionen
+                             else "Keine Kulturdaten mit passendem Monat hinterlegt (Pflanzenliste, Spalten „Kulturdaten“)")
+        combo.setProperty("aktion", aktion)  # Farbe aus dem Theme (style.qss)
+        combo.style().unpolish(combo)
+        combo.style().polish(combo)
+        combo.blockSignals(False)
+
+    # --- Eingaben ------------------------------------------------------------
+    def _melden(self, k: int, name) -> None:
+        """Pflanze gewählt (Liste, Suche oder Enter). Dieselbe Wahl wird nur einmal gemeldet."""
+        name = (name or "").strip() if isinstance(name, str) else ""
+        if not name or self._zustand is None:
+            return
+        kulturen = self._zustand.kulturen
+        aktuell = kulturen[k].name if k < len(kulturen) else None
+        if (aktuell and aktuell.casefold() == name.casefold()) or self._gemeldet.get(k, "").casefold() == name.casefold():
+            return
+        self._gemeldet[k] = name
+        self.pflanze_gewaehlt.emit(k, name)
+
+    def _monat(self, k: int, combo: QComboBox) -> None:
+        monat = combo.currentData()
+        self.monat_gewaehlt.emit(k, monat if isinstance(monat, int) else KEIN_MONAT)
+
+    def _plus(self) -> None:
+        self._neue_zeile = True
+        self._zeigen()
+        zeile = self._zeilen[-1]
+        combo, suche = zeile.pflanze, zeile.suche
+        combo.setFocus()
+        # Später öffnen und vorher prüfen, ob es das Dropdown noch gibt (Editor kann inzwischen zu sein).
+        # Die Suchliste statt des Dropdowns: so kann gleich getippt werden.
+        QTimer.singleShot(0, lambda: suche.alle_zeigen()
+                          if not sip.isdeleted(combo) and combo.isVisible() else None)
+
+    def _minus(self) -> None:
+        if self._neue_zeile:
+            self._neue_zeile = False
+            self._zeigen()
+            return
+        self.kultur_entfernen.emit()
