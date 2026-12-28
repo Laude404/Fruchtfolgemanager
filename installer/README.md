@@ -1,8 +1,22 @@
-# Installer bauen (Windows)
+# Installer bauen und veröffentlichen
 
-Ergebnis ist `dist\Fruchtfolgemanager-Setup.exe`. Sie installiert ohne Administratorrechte, eine neue Version ersetzt die alte. Projekte und Pflanzenliste der Nutzer bleiben erhalten.
+Ergebnis ist `Fruchtfolgemanager-Setup.exe`. Sie installiert ohne Administratorrechte, eine neue Version ersetzt die alte. Projekte und Pflanzenliste der Nutzer bleiben erhalten.
 
-## Einmalig einrichten
+## Neue Version veröffentlichen (GitHub baut)
+1. `VERSION` in `models/app_info.py` erhöhen, in `CHANGELOG.md` oben einen Abschnitt `## 0.2.0` mit den Änderungen ergänzen. Beides committen und pushen.
+2. Den passenden Tag pushen:
+   ```
+   git tag v0.2.0
+   git push origin v0.2.0
+   ```
+3. Nach einigen Minuten liegt unter „Releases“ ein **Entwurf** mit Setup-Datei und Prüfsumme. Datei herunterladen und testen.
+4. Entwurf öffnen, „Publish release“. „Set as a pre-release“ bleibt frei, sonst zeigt der Download-Knopf der Webseite auf die alte Version.
+
+Nur probieren, ohne Release: auf GitHub „Actions → Installer → Run workflow“. Die Setup-Datei liegt danach unten auf der Seite des Laufs.
+
+## Auf dem eigenen PC bauen (Windows)
+
+### Einmalig einrichten
 1. Inno Setup von https://jrsoftware.org/isdl.php installieren, alle Vorgaben übernehmen.
 2. Im Projektordner:
    ```
@@ -10,16 +24,18 @@ Ergebnis ist `dist\Fruchtfolgemanager-Setup.exe`. Sie installiert ohne Administr
    pip install -r requirements.txt -r installer\requirements.txt
    ```
 
-## Neue Version bauen
-1. `VERSION` in `models\app_info.py` erhöhen und committen.
-2. Im Projektordner:
-   ```
-   .venv\Scripts\activate
-   python installer\bauen.py
-   ```
-   Das dauert einige Minuten. Das Skript bricht ab, wenn noch etwas nicht committet ist.
+### Bauen
+Im Projektordner:
+```
+.venv\Scripts\activate
+python installer\bauen.py
+```
+Das dauert einige Minuten. Das Skript bricht ab, wenn noch etwas nicht committet ist.
 
 ## Dateien
 - `bauen.py`: führt alle Schritte aus
+- `pruefen.ps1`: installiert, startet und deinstalliert die App, nur auf dem GitHub-Rechner
+- `release_text.py`: prüft den Tag und liest den Release-Text aus `CHANGELOG.md`
+- `../.github/workflows/installer.yml`: Ablauf auf GitHub
 - `Fruchtfolgemanager.spec`: PyInstaller, was in die App kommt
 - `Fruchtfolgemanager.iss`: Inno Setup, was der Installer macht

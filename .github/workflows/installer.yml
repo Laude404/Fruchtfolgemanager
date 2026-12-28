@@ -1,0 +1,63 @@
+# Baut und prüft den Installer auf einem Windows-Rechner von GitHub.
+# - Tag v0.2.0 gepusht: Release als Entwurf. Veröffentlicht wird von Hand.
+# - Von Hand gestartet (Actions → Installer → Run workflow): nur bauen und prüfen, Ergebnis zum Herunterladen.
+name: Installer
+
+on:
+  workflow_dispatch:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+# Fremde Bausteine sind auf einen genauen Stand festgelegt, die Version steht dahinter.
+jobs:
+  bauen:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.13"
+      - name: Version und Änderungen prüfen
+        run: python installer/release_text.py
+      - name: Werkzeuge installieren
+        run: pip install -r requirements.txt -r installer/requirements.txt
+      - name: Installer bauen
+        run: python installer/bauen.py
+      - name: Installieren, starten, deinstallieren
+        shell: pwsh
+        run: ./installer/pruefen.ps1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: Fruchtfolgemanager-Setup
+          path: |
+            dist/Fruchtfolgemanager-Setup.exe
+            dist/Fruchtfolgemanager-Setup.exe.sha256
+          if-no-files-found: error
+
+  entwurf:
+    if: github.ref_type == 'tag'
+    needs: bauen
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write # Release anlegen
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: Fruchtfolgemanager-Setup
+          path: setup
+      - name: Release als Entwurf anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          (cd setup && sha256sum -c Fruchtfolgemanager-Setup.exe.sha256)
+          python3 installer/release_text.py > text.md
+          gh release create "$TAG" --draft --verify-tag --title "Fruchtfolgemanager ${TAG#v}" --notes-file text.md setup/*
