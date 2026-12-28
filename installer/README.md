@@ -14,6 +14,11 @@ Ergebnis ist `Fruchtfolgemanager-Setup.exe`. Sie installiert ohne Administratorr
 
 Nur probieren, ohne Release: auf GitHub „Actions → Installer → Run workflow“. Die Setup-Datei liegt danach unten auf der Seite des Laufs.
 
+## Microsoft Store
+Jeder Lauf baut auch `Fruchtfolgemanager.msix`. Sie liegt unten auf der Seite des Laufs als „Store-Paket“ und wird im [Partner Center](https://partner.microsoft.com/dashboard) hochgeladen. Signieren muss man sie nicht, das macht der Store.
+
+Der Store erlaubt vorn keine 0 in der Versionsnummer. Deshalb wird aus 0.1.0 im Paket 1.1.0.0 und aus 1.0.0 dann 2.0.0.0. In der App steht die normale Version.
+
 ## Auf dem eigenen PC bauen (Windows)
 
 ### Einmalig einrichten
@@ -35,6 +40,8 @@ Das dauert einige Minuten. Das Skript bricht ab, wenn noch etwas nicht committet
 ## Dateien
 - `bauen.py`: führt alle Schritte aus
 - `pruefen.ps1`: installiert, startet und deinstalliert die App, nur auf dem GitHub-Rechner
+- `store.py`, `store/`: Paket für den Microsoft Store mit Angaben und Logos
+- `pruefen_store.ps1`: meldet das Store-Paket an und startet es, nur auf dem GitHub-Rechner
 - `release_text.py`: prüft den Tag und liest den Release-Text aus `CHANGELOG.md`
 - `../.github/workflows/installer.yml`: Ablauf auf GitHub
 - `Fruchtfolgemanager.spec`: PyInstaller, was in die App kommt

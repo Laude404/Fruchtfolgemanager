@@ -27,7 +27,7 @@ def schrift_laden() -> str | None:
 
 def app_logo_setzen(app: QApplication) -> None:
     """Logo für Titelleiste, Taskleiste und alle Dialoge."""
-    if sys.platform == "win32":
+    if sys.platform == "win32" and not utils.als_store_paket():
         # Ohne eigene Kennung zeigt die Taskleiste beim Start mit python.exe das Python-Logo.
         ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID("Laude404.Fruchtfolgemanager")
     app.setWindowIcon(QIcon(utils.resource_path(os.path.join("style", "icons", "Fruchtfolgemanager.ico"))))
