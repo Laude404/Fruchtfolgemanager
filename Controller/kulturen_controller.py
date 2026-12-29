@@ -9,7 +9,7 @@ from models.kulturfolge import MAX_KULTUREN, Kultur, zelle_lesen
 from models.kulturdaten import monatsname
 from models.pflanzendaten import GRUENDUENGUNG, Pflanzendaten
 from Views.fruchtfolgetabelle_view import SPALTE_BEET, START_SPALTE
-from Views.kulturen_editor import KEIN_MONAT, EditorKultur, ZellenZustand
+from Views.kulturen_editor import KEIN_MONAT, EditorKultur, Meldung, ZellenZustand
 
 FUELLUNG = GRUENDUENGUNG  # wie im Tabellen-Controller: aufgefüllte Zelle ohne bestimmte Pflanze
 
@@ -53,8 +53,8 @@ class KulturenController:
         for k, kultur in enumerate(kulturen):
             if kultur.fortsetzung:
                 eintraege.append(EditorKultur(kultur.name, monat_fest=True,
-                                              hinweis="Mehrjährig, steht noch. Die Standdauer lässt sich in der "
-                                                      "Aussaattabelle ändern"))
+                                              meldungen=[Meldung("Mehrjährig, steht noch. Die Standdauer lässt sich "
+                                                                 "in der Aussaattabelle ändern", "mehrjaehrig")]))
                 continue
             pflanze = self.daten.finde_pflanze(kultur.name)
             pruefung = pruefungen[k] if k < len(pruefungen) else None
@@ -68,9 +68,11 @@ class KulturenController:
                 monate = self.regeln.monate(pflanze, ab) if pflanze is not None and ab else []
             if pflanze is None:
                 warnung = warnung or "Nicht in der Pflanzenliste"
-            hinweis = ". ".join(pruefung.hinweise) if pruefung is not None else ""
+            # Warnungen nur mit dem Namen der Regel, der ganze Satz steht im Tooltip der Kultur
+            meldungen = ([Meldung(self.tc.regel_titel(g.regel), g.regel) for g in pruefung.gruende]
+                         + [Meldung(h, h.regel) for h in pruefung.hinweise]) if pruefung is not None else []
             eintraege.append(EditorKultur(kultur.name, optionen, kultur.monat, monate, kultur.vorjahr, warnung,
-                                          hinweis))
+                                          meldungen))
 
         moeglich, grund = self.regeln.weitere_kultur(saisons, s)
         neue = [p.name for p in self.regeln.kandidaten(saisons, s, len(kulturen))] if moeglich else []

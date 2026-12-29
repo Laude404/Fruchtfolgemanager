@@ -9,6 +9,7 @@ from models.komplexe_regeln import KomplexeRegeln, Saisons
 from models.mischfrucht_regeln import MischfruchtRegeln, beschreibung
 from models.kulturfolge import Kultur, alle_namen, erste_kultur_ersetzen, erster_name, zelle_lesen, zelle_schreiben
 from models.pflanzendaten import GRUENDUENGUNG, Pflanze, Pflanzendaten
+from models.regelwerk import regeln
 from models.tabellenstand import Tabellenstand
 from models.zyklus_operationen import (
     ausgefuellte_laenge,
@@ -54,6 +55,8 @@ class FruchtfolgeTabellenController:
         self.view.beete_loeschen.connect(self.beete_loeschen)
         self.view.komplex_umgeschaltet.connect(lambda _an: self.alle_zeilen_pruefen())
         self.view.mischfrucht_umgeschaltet.connect(lambda _an: self.alle_zeilen_pruefen())
+        self._regel_titel = {regel.schluessel: regel.titel for regel in regeln(daten)}
+        self.view.setze_regel_quelle(self.regeln_der_zelle)
         self._meldung = ""  # Hinweis zur letzten Aktion, wird über der Tabelle angezeigt
 
         self.neue_tabelle()
@@ -160,6 +163,22 @@ class FruchtfolgeTabellenController:
         mischfruechte = self.mischfrucht_regeln.pruefe_zeile(self.saisons(zeile))
         return [((list(p.gruende) if p is not None and not p.empfohlen else []) + haupt, misch)
                 for p, (haupt, misch) in zip(pruefungen, mischfruechte)]
+
+    def regel_titel(self, schluessel: str) -> str:
+        return self._regel_titel.get(schluessel, schluessel)
+
+    def regeln_der_zelle(self, zeile: int, spalte: int) -> list[tuple[str, str]]:
+        """Regeln, zu denen es in der Zelle eine Warnung oder einen Hinweis gibt: (Schlüssel, Titel)."""
+        s = spalte - START_SPALTE
+        if s < 0 or self.view.text(zeile, spalte) in ("", FUELLUNG):
+            return []
+        if self.view.ist_komplex():
+            gruende = [g for p in self.komplexe_regeln.pruefe_zeile(self.saisons(zeile))[s] if p is not None
+                       for g in p.gruende + p.hinweise]
+        else:
+            haupt, misch = self.gruende_der_zeile(zeile)[s]
+            gruende = haupt + misch
+        return [(schluessel, self.regel_titel(schluessel)) for schluessel in dict.fromkeys(g.regel for g in gruende)]
 
     def _mischfrucht_text(self, saison: list[Kultur]) -> str:
         """Tooltip einer Zelle mit Mischfrucht: Anordnung, Zeitpunkt und Hinweis."""

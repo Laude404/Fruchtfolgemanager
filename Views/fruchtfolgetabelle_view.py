@@ -80,6 +80,7 @@ class ZellenDelegate(HoverDelegate):
     kultur_entfernen = pyqtSignal(int, int)           # Zeile, Spalte: letzte Kultur entfernen
     misch_hauptfrucht = pyqtSignal(int, int, str)     # Zeile, Spalte, Hauptfrucht
     misch_mischfrucht = pyqtSignal(int, int, str)     # Zeile, Spalte, Mischfrucht (leer = ohne)
+    regel_gewuenscht = pyqtSignal(str)                # „Warum?“: Schlüssel der Regel
     zellen_editor_neu = pyqtSignal(object, object)    # ZellenEditor, QPersistentModelIndex seiner Zelle
 
     def __init__(self, vorschlaege: Callable[[int, int], list[str]],
@@ -218,6 +219,7 @@ class ZellenDelegate(HoverDelegate):
         editor = KulturenEditor(lambda: self.kulturen_zustand(zelle.row(), zelle.column()), parent)
         editor.pflanze_gewaehlt.connect(lambda k, name: self.kultur_pflanze.emit(zelle.row(), zelle.column(), k, name))
         editor.monat_gewaehlt.connect(lambda k, monat: self.kultur_monat.emit(zelle.row(), zelle.column(), k, monat))
+        editor.regel_gewuenscht.connect(self.regel_gewuenscht)
         editor.kultur_entfernen.connect(lambda: self.kultur_entfernen.emit(zelle.row(), zelle.column()))
         self.zellen_editor_neu.emit(editor, zelle)
         return editor
@@ -375,6 +377,7 @@ class FruchtfolgeTabelleView(QWidget):
     kultur_monat = pyqtSignal(int, int, int, int)    # Zellen-Editor: Zeile, Spalte, Kultur-Nr., Monat
     kultur_entfernen = pyqtSignal(int, int)          # Zellen-Editor: letzte Kultur der Zelle entfernen
     misch_hauptfrucht = pyqtSignal(int, int, str)    # Mischfrucht-Editor: Zeile, Spalte, Hauptfrucht
+    regel_gewuenscht = pyqtSignal(str)               # „Warum?“ im Zellen-Editor oder Kontextmenü: Schlüssel der Regel
     misch_mischfrucht = pyqtSignal(int, int, str)    # Mischfrucht-Editor: Zeile, Spalte, Mischfrucht (leer = ohne)
 
     def __init__(self, aufbauarten: dict[str, list[str]], kuerzel: dict[str, str],
@@ -403,6 +406,7 @@ class FruchtfolgeTabelleView(QWidget):
                                     "Doppelklick auf eine Saison-Zelle: Pflanzen und Beetstart-Monat wählen,\n"
                                     "mit „+ Kultur“ / „− Kultur“ weitere Kulturen planen.\n"
                                     "Fertige Kulturen zum Ändern anklicken.\n"
+                                    "„Warum?“ öffnet die passende Regel im Reiter „Regeln“.\n"
                                     "Die Aussaattabelle darunter zeigt die Kulturen der markierten Zelle.\n"
                                     "Geprüft werden Anbaupausen, der Abstand zwischen Starkzehrern und ob das Beet frei ist.\n"
                                     "Die Aufbauart gibt hier nur die Länge des Zyklus vor.\n\n"
@@ -477,6 +481,8 @@ class FruchtfolgeTabelleView(QWidget):
                                (self._delegate.kultur_entfernen, self.kultur_entfernen)):
             signal.connect(lambda zeile, spalte, *_: self._in_arbeit_merken(zeile, spalte))  # vor dem Schreiben
             signal.connect(weiter)
+        self._delegate.regel_gewuenscht.connect(self.regel_gewuenscht)
+        self._regel_quelle: Callable[[int, int], list[tuple[str, str]]] = lambda _z, _s: []
         self._delegate.misch_hauptfrucht.connect(self._misch_hauptfrucht)
         self._delegate.misch_mischfrucht.connect(self._misch_mischfrucht)
         self.tabelle.setItemDelegate(self._delegate)
@@ -644,6 +650,10 @@ class FruchtfolgeTabelleView(QWidget):
     def setze_kulturen_quelle(self, zustand: Callable[[int, int], ZellenZustand]) -> None:
         """Liefert dem Zellen-Editor (mehrere Kulturen) Auswahl und Prüfung einer Zelle."""
         self._delegate.kulturen_zustand = zustand
+
+    def setze_regel_quelle(self, regeln: Callable[[int, int], list[tuple[str, str]]]) -> None:
+        """Liefert dem Kontextmenü die Regeln (Schlüssel, Titel), zu denen eine Zelle Meldungen hat."""
+        self._regel_quelle = regeln
 
     def setze_mischfrucht_quelle(self, zustand: Callable[[int, int], MischfruchtZustand]) -> None:
         """Liefert dem Mischfrucht-Editor Hauptfrucht und Vorschläge einer Zelle."""
@@ -890,6 +900,10 @@ class FruchtfolgeTabelleView(QWidget):
             self.tabelle.selectRow(index.row())
         zeilen = self.markierte_zeilen()
         menue = QMenu(self)
+        for schluessel, titel in (self._regel_quelle(index.row(), index.column()) if index.isValid() else []):
+            menue.addAction(f"Warum? {titel}", lambda _=False, regel=schluessel: self.regel_gewuenscht.emit(regel))
+        if menue.actions():
+            menue.addSeparator()
         menue.addAction("Fruchtfolgeglieder versetzt anlegen", lambda: self.versetzt_anlegen.emit(zeilen))
         menue.addAction("◀ Nach links verschieben", lambda: self.verschieben.emit(zeilen, 1))
         menue.addAction("Nach rechts verschieben ▶", lambda: self.verschieben.emit(zeilen, -1))

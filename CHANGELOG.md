@@ -1,5 +1,11 @@
 # Änderungen
 
+## 0.1.3 (Testversion)
+Die App erklärt ihre Regeln.
+
+- Neuer Reiter „Regeln“: alle Regeln der einfachen und der komplexen Tabelle mit Wert, Begründung, Sicherheit und Quelle. Die Suche zeigt, welche Regeln für eine Pflanze gelten
+- „Warum?“ neben jeder Warnung und jedem Hinweis im Zellen-Editor öffnet die passende Regel. In beiden Tabellen geht das auch per Rechtsklick auf eine Zelle
+
 ## 0.1.2 (Testversion)
 „Mehrere Kulturen pro Saison“ hat neue Regeln und lässt sich einfacher bedienen. Die einfache Tabelle bleibt, wie sie war.
 

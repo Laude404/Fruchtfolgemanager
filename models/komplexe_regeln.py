@@ -27,7 +27,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, replace
 
-from models.fruchtfolge_regeln import Pruefung
+from models.fruchtfolge_regeln import Grund, Pruefung
 from models.kulturdaten import MONATE, Zeitraum, monatsname, zeitraum
 from models.kulturfolge import MAX_KULTUREN, Kultur
 from models.pflanzendaten import KREUZBLUETLER, STARKZEHRER, Pflanze, Pflanzendaten
@@ -60,6 +60,11 @@ Saisons = list[list[Kultur]]
 
 def anbaupause(pflanzenfamilie: str) -> int:
     return ANBAUPAUSE_FAMILIE.get(pflanzenfamilie, ANBAUPAUSE_STANDARD)
+
+
+def _pausenregel(pflanzenfamilie: str) -> str:
+    """Schlüssel der Regel in models.regelwerk"""
+    return {"Korbblütler": "korbbluetler", "Baldriangewächse": "baldrian"}.get(pflanzenfamilie, "familie")
 
 
 def _vor_jahren(abstand: int) -> str:
@@ -193,9 +198,9 @@ class KomplexeRegeln:
                    if p.pflanze.pflanzenfamilie == q.pflanze.pflanzenfamilie
                    and p.bis == q.bis and zaehlt(p)) > HAUPTKULTUR_TAGE
 
-    def _familie(self, davor: list[Posten], p: Posten) -> tuple[list[str], list[str]]:
+    def _familie(self, davor: list[Posten], p: Posten) -> tuple[list[Grund], list[Grund]]:
         """Anbaupausen: (Warnungen, Hinweise). Gemeldet wird nur der nächstliegende Konflikt."""
-        hinweise: list[str] = []
+        hinweise: list[Grund] = []
         familie = p.pflanze.pflanzenfamilie
         for q in reversed(davor):
             if q.pflanze.pflanzenfamilie != familie or {p.schluessel, q.schluessel} & OHNE_PAUSE:
@@ -203,39 +208,41 @@ class KomplexeRegeln:
             abstand = p.von - q.bis
             if abstand <= 0:
                 if not any({p.schluessel, q.schluessel} <= gruppe for gruppe in SELBSTVERTRAEGLICH):
-                    return [f"Gleiche Pflanzenfamilie ({familie}) wie {q.name} im selben Jahr"], []
+                    return [Grund(f"Gleiche Pflanzenfamilie ({familie}) wie {q.name} im selben Jahr",
+                                  "gleiches_jahr")], []
                 continue
             pause = anbaupause(familie)
             if familie == KREUZBLUETLER:
                 if abstand < pause:
-                    return [f"{q.name} stand {_vor_jahren(abstand)} hier. "
-                            f"{pause} Jahre Pause bei Kreuzblütlern schützen vor Kohlhernie"], []
+                    return [Grund(f"{q.name} stand {_vor_jahren(abstand)} hier. "
+                                  f"{pause} Jahre Pause bei Kreuzblütlern schützen vor Kohlhernie",
+                                  "kreuzbluetler")], []
                 continue
             pause_art = ANBAUPAUSE_PFLANZE.get(p.schluessel, 0) if p.schluessel == q.schluessel else 0
             if abstand < pause_art:
-                return [f"{q.name} stand {_vor_jahren(abstand)} hier. "
-                        f"Empfohlen sind {pause_art} Jahre Pause für {p.pflanze.name}"], []
+                return [Grund(f"{q.name} stand {_vor_jahren(abstand)} hier. "
+                              f"Empfohlen sind {pause_art} Jahre Pause für {p.pflanze.name}", "gleiche_art")], []
             if abstand >= pause:
                 continue
             if self._ist_hauptkultur(davor, q):
-                return [f"{familie} ({q.name}) standen {_vor_jahren(abstand)} hier. "
-                        f"Empfohlen sind {pause} Jahre Pause"], []
+                return [Grund(f"{familie} ({q.name}) standen {_vor_jahren(abstand)} hier. "
+                              f"Empfohlen sind {pause} Jahre Pause", _pausenregel(familie))], []
             if not hinweise:
-                hinweise = [f"V{_vor_jahren(abstand)[1:]} stand hier kurz {q.name} (gleiche Familie). "
-                            "Bei gesunden Pflanzen kein Problem"]
+                hinweise = [Grund(f"V{_vor_jahren(abstand)[1:]} stand hier kurz {q.name} (gleiche Familie). "
+                                  "Bei gesunden Pflanzen kein Problem", "hauptkultur")]
         return [], hinweise
 
     @staticmethod
-    def _starkzehrer(davor: list[Posten], p: Posten) -> list[str]:
+    def _starkzehrer(davor: list[Posten], p: Posten) -> list[Grund]:
         if p.pflanze.zehrertyp != STARKZEHRER:
             return []
         q = max((x for x in davor if x.pflanze.zehrertyp == STARKZEHRER), key=lambda x: x.bis, default=None)
         if q is None or p.von - q.bis >= STARKZEHRER_ABSTAND:
             return []
         if p.von <= q.bis:
-            return [f"Pro Jahr nur ein Starkzehrer ({q.name} ist schon einer)"]
-        return [f"{q.name}, auch ein Starkzehrer, stand {_vor_jahren(p.von - q.bis)} hier. "
-                f"Empfohlen sind mindestens {STARKZEHRER_ABSTAND} Jahre Abstand"]
+            return [Grund(f"Pro Jahr nur ein Starkzehrer ({q.name} ist schon einer)", "starkzehrer")]
+        return [Grund(f"{q.name}, auch ein Starkzehrer, stand {_vor_jahren(p.von - q.bis)} hier. "
+                      f"Empfohlen sind mindestens {STARKZEHRER_ABSTAND} Jahre Abstand", "starkzehrer")]
 
     def _belegt_bis(self, saisons: Saisons, s: int, k: int) -> tuple[int | None, Kultur | None]:
         """Ab wann das Beet für Kultur k der Saison s frei ist (Monatszahl der Saison s) und welche Kultur bis
@@ -248,17 +255,17 @@ class KomplexeRegeln:
                     ab, belegt = frei - 12 * (s - t), kultur
         return ab, belegt
 
-    def _zeit(self, saisons: Saisons, p: Posten) -> list[str]:
+    def _zeit(self, saisons: Saisons, p: Posten) -> list[Grund]:
         if p.kultur.monat is None:
             return []
         ab, belegt = self._belegt_bis(saisons, p.s, p.k)
         start = p.kultur.monat - (12 if p.kultur.vorjahr else 0)
         if ab is None or start >= ab:
             return []
-        return [f"Beetstart {monatsname(start)} ist zu früh: Nach {belegt.name} ist das Beet "
-                f"ab {monatsname(ab)} frei"]
+        return [Grund(f"Beetstart {monatsname(start)} ist zu früh: Nach {belegt.name} ist das Beet "
+                      f"ab {monatsname(ab)} frei", "beet_frei")]
 
-    def _hinweise(self, saisons: Saisons, p: Posten) -> list[str]:
+    def _hinweise(self, saisons: Saisons, p: Posten) -> list[Grund]:
         """Gut zu wissen, spricht aber nicht gegen die Pflanze."""
         kultur, pflanze = p.kultur, p.pflanze
         if kultur.monat is None or pflanze.ist_gruenduengung:
@@ -267,31 +274,33 @@ class KomplexeRegeln:
         z = self.zeitraum_von(kultur)
         daten = self.daten.kulturdaten_von(pflanze.name)
         if not z.bekannt:
-            hinweise.append(("Für diesen Monat gibt es keine Kulturdaten." if daten is not None and daten.dauer
+            hinweise.append(Grund(("Für diesen Monat gibt es keine Kulturdaten." if daten is not None and daten.dauer
                              else "Es gibt keine Kulturdaten.")
-                            + " Bitte prüfe selbst, wann das Beet frei wird")
+                            + " Bitte prüfe selbst, wann das Beet frei wird", "keine_daten"))
         elif daten.mehrjaehrig:
-            hinweise.append(f"Mehrjährig, steht bis {MONATE[(z.ende - 1) % 12]} "
-                            f"in {self.saison_titel(p.s + (z.ende - 1) // 12)}")
+            hinweise.append(Grund(f"Mehrjährig, steht bis {MONATE[(z.ende - 1) % 12]} "
+                                  f"in {self.saison_titel(p.s + (z.ende - 1) // 12)}", "mehrjaehrig"))
         elif z.tag_start < 0 or z.tag_ende > JAHR + UEBERHANG_TAGE:
-            hinweise.append(f"Steht bis {MONATE[(z.ende - 1) % 12]} in {self.saison_titel(p.s + (z.ende - 1) // 12)} "
-                            f"und zählt für {self.saison_titel(p.von)}")
+            hinweise.append(Grund(f"Steht bis {MONATE[(z.ende - 1) % 12]} "
+                                  f"in {self.saison_titel(p.s + (z.ende - 1) // 12)} "
+                                  f"und zählt für {self.saison_titel(p.von)}", "zaehljahr"))
         vorher = saisons[p.s][p.k - 1] if p.k > 0 else None
         q = self._pflanze(vorher)
         if q is not None and q.ist_gruenduengung and vorher.vorjahr:
             if self.frei_ab(vorher) <= kultur.monat < EMPFOHLEN_NACH_WINTERGRUEN:
-                hinweise.append(f"{q.name} 2 bis 3 Wochen vorher einarbeiten (bringt wenig Humus). "
-                                f"Für frühe Kulturen passt Phacelia besser")
+                hinweise.append(Grund(f"{q.name} 2 bis 3 Wochen vorher einarbeiten (bringt wenig Humus). "
+                                      f"Für frühe Kulturen passt Phacelia besser", "einarbeiten"))
             elif kultur.monat == EMPFOHLEN_NACH_WINTERGRUEN:
-                hinweise.append(f"{q.name} Ende April einarbeiten, dann 2 bis 3 Wochen warten: "
-                                f"Beetstart ab Mitte Mai")
+                hinweise.append(Grund(f"{q.name} Ende April einarbeiten, dann 2 bis 3 Wochen warten: "
+                                      f"Beetstart ab Mitte Mai", "einarbeiten"))
         return hinweise
 
     def _pruefe(self, saisons: Saisons, davor: list[Posten], p: Posten) -> Pruefung:
         gruende, hinweise = self._familie(davor, p)
         gruende += self._starkzehrer(davor, p)
         if davor and {davor[-1].schluessel, p.schluessel} == GRAESER:
-            gruende.append("Winterroggen und Zuckermais sind beide Gräser und sollen nicht direkt aufeinander folgen")
+            gruende.append(Grund("Winterroggen und Zuckermais sind beide Gräser und sollen nicht direkt "
+                                 "aufeinander folgen", "ohne_pause"))
         gruende += self._zeit(saisons, p)
         return Pruefung(not gruende, gruende, self._hinweise(saisons, p) + hinweise)
 
@@ -303,7 +312,7 @@ class KomplexeRegeln:
         for i, p in enumerate(alle):
             if p.mischfrucht:  # gehört zur Kultur davor, geprüft werden nur die Anbaupausen
                 davor = [q for q in alle[:i] if (q.s, q.k) != (p.s, p.k)]
-                gruende = [f"{p.name}: {grund}" for grund in self._familie(davor, p)[0]]
+                gruende = [Grund(f"{p.name}: {grund}", grund.regel) for grund in self._familie(davor, p)[0]]
                 haupt = ergebnis[p.s][p.k]
                 if gruende:
                     ergebnis[p.s][p.k] = Pruefung(False, haupt.gruende + gruende, haupt.hinweise)
@@ -314,11 +323,11 @@ class KomplexeRegeln:
             ergebnis[p.s][p.k] = pruefung
         return ergebnis
 
-    def _von_vorn(self, alle: list[Posten], p: Posten, laenge: int, bekannt: list[str]) -> list[str]:
+    def _von_vorn(self, alle: list[Posten], p: Posten, laenge: int, bekannt: list[Grund]) -> list[Grund]:
         """Übergang vom letzten zum ersten Jahr: Was wäre, wenn die Folge danach wieder von vorn beginnt?"""
         wieder = replace(p, von=p.von + laenge, bis=p.bis + laenge)
         gruende = self._familie(alle, wieder)[0] + self._starkzehrer(alle, wieder)
-        return [f"Beginnt die Folge nach {self.saison_titel(laenge - 1)} wieder von vorn: {grund}"
+        return [Grund(f"Beginnt die Folge nach {self.saison_titel(laenge - 1)} wieder von vorn: {grund}", "von_vorn")
                 for grund in gruende[:1] if grund not in bekannt]
 
     # --- Anzeige in zwei Jahren ------------------------------------------------

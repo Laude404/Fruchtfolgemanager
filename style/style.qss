@@ -575,6 +575,12 @@ QFrame#kulturen_editor QPushButton {
     min-width: 0px;
     padding: 2px @abstand_mittel;
 }
+/* Zellen im Reiter „Regeln“ (Pflanzenliste zum Scrollen, Quellen) */
+QPlainTextEdit#regel_text, QLabel#regel_text {
+    background-color: transparent;
+    border: none;
+    padding: @abstand_klein;
+}
 /* Fertige Kultur: steht als Text da, ein Klick öffnet sie zum Ändern */
 QFrame#kulturen_editor QPushButton#kulturen_text {
     padding: 2px @abstand_klein;

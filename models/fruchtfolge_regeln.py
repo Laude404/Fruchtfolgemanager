@@ -26,11 +26,21 @@ GRUNDAUFBAU_KOHL = "Grundaufbau Kohl"
 KUERZEL = {GRUNDAUFBAU: "G", GRUNDAUFBAU_GRUEN: "GD", GRUNDAUFBAU_KOHL: "K"}
 
 
+class Grund(str):
+    """Text einer Warnung oder eines Hinweises, dazu der Schlüssel der Regel (models.regelwerk)."""
+    regel: str
+
+    def __new__(cls, text: str, regel: str = "") -> "Grund":
+        grund = super().__new__(cls, text)
+        grund.regel = regel
+        return grund
+
+
 @dataclass
 class Pruefung:
     empfohlen: bool = True
-    gruende: list[str] = field(default_factory=list)   # Warnungen: nicht empfohlen
-    hinweise: list[str] = field(default_factory=list)  # gut zu wissen, spricht nicht gegen die Pflanze
+    gruende: list[Grund] = field(default_factory=list)   # Warnungen: nicht empfohlen
+    hinweise: list[Grund] = field(default_factory=list)  # gut zu wissen, spricht nicht gegen die Pflanze
 
 
 class Fruchtfolgeregeln:
@@ -81,15 +91,15 @@ class Fruchtfolgeregeln:
             # Pflanzenfamilie-Regel
             erlaubt = self.daten.erlaubte_nachfolger.get(bezug.pflanzenfamilie)
             if erlaubt is not None and pflanze.pflanzenfamilie not in erlaubt:
-                ergebnis.gruende.append(
-                    f"Pflanzenfamilie {pflanze.pflanzenfamilie} folgt direkt auf {bezug.pflanzenfamilie} ({bezug.name})"
-                )
+                ergebnis.gruende.append(Grund(
+                    f"Pflanzenfamilie {pflanze.pflanzenfamilie} folgt direkt auf {bezug.pflanzenfamilie} ({bezug.name})",
+                    "familie_direkt"))
             # Zehrertyp-Regel
             erwartet = self.naechster_zehrertyp(aufbauart, bezug.zehrertyp)
             if erwartet is not None and pflanze.zehrertyp != erwartet:
-                ergebnis.gruende.append(
-                    f"Nach {bezug.name} ({bezug.zehrertyp}) wird {erwartet} erwartet, nicht {pflanze.zehrertyp}"
-                )
+                ergebnis.gruende.append(Grund(
+                    f"Nach {bezug.name} ({bezug.zehrertyp}) wird {erwartet} erwartet, nicht {pflanze.zehrertyp}",
+                    "zehrerfolge"))
 
         # Gründüngung darf nicht zu den Kreuzblütlern gehören, wenn im Zyklus ein Kreuzblütler
         # als Stark- oder Mittelstarkzehrer angebaut wurde.
@@ -101,19 +111,17 @@ class Fruchtfolgeregeln:
                 and p.zehrertyp in (STARKZEHRER, MITTELSTARKZEHRER)
                 for p in zeile[anfang:index]
             ):
-                ergebnis.gruende.append(
-                    "Gründüngung aus den Kreuzblütlern nach angebautem Kreuzblütler"
-                )
+                ergebnis.gruende.append(Grund(
+                    "Gründüngung aus den Kreuzblütlern nach angebautem Kreuzblütler", "gruen_kreuz"))
 
         # Kohl-Grundaufbau: nur einer der beiden Starkzehrer darf ein Kreuzblütler sein.
         if aufbauart == GRUNDAUFBAU_KOHL and self._ist_kohl_starkzehrer(pflanze):
             haelfte = len(abfolge) // 2
             for nachbar in (index - haelfte, index + haelfte):
                 if 0 <= nachbar < len(zeile) and self._ist_kohl_starkzehrer(zeile[nachbar]):
-                    ergebnis.gruende.append(
+                    ergebnis.gruende.append(Grund(
                         f"Im Kohl-Grundaufbau darf nur einer der beiden Starkzehrer ein Kreuzblütler sein "
-                        f"({zeile[nachbar].name} steht {haelfte} Glieder entfernt)"
-                    )
+                        f"({zeile[nachbar].name} steht {haelfte} Glieder entfernt)", "kohl_aufbau"))
                     break
 
         ergebnis.empfohlen = not ergebnis.gruende

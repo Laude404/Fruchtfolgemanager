@@ -5,7 +5,7 @@ Vor jeder neuen Fassung VERSION erhöhen: Testversionen 0.1.0, 0.2.0 usw., erste
 from __future__ import annotations
 
 NAME = "Fruchtfolgemanager"
-VERSION = "0.1.2"
+VERSION = "0.1.3"
 COPYRIGHT = "© 2025–2026 Claudius Günther"
 
 WEBSEITE = "https://laude404.github.io/mk_docs_FruchtfolgeManager/"

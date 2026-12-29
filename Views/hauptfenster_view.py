@@ -21,6 +21,7 @@ from Controller.kulturen_controller import KulturenController
 from Controller.mischfrucht_controller import MischfruchtController
 from Controller.pflanzenliste_controller import PflanzenlisteController
 from Controller.projekt_controller import ProjektController
+from Controller.regeln_controller import RegelnController
 from Controller.saisonplanung_controller import SaisonplanungController
 from Controller.tabellen_controller import FruchtfolgeTabellenController
 from Controller.todo_controller import TodoController
@@ -63,6 +64,8 @@ class Hauptfenster(QMainWindow):
         self.saisonplanung_controller = SaisonplanungController(daten, self.blaetter_controller, self)
         self.arbeitstabelle_controller = ArbeitstabelleController(daten, self.blaetter_controller,
                                                                   self.saisonplanung_controller, self)
+        self.regeln_controller = RegelnController(daten)
+        self.tabelle_controller.view.regel_gewuenscht.connect(self._regel_zeigen)
         self.daten_controller = DatenController(
             daten, db_pfad, nutzermodus, self, self.pflanzenliste_controller, self.tabelle_controller
         )
@@ -92,17 +95,22 @@ class Hauptfenster(QMainWindow):
         pflanzenliste = self._mit_seitenkarte(Karte(self.pflanzenliste_controller.view),
                                               self.pflanzenliste_controller.view.filter, "Filter")
 
+        regeln = self._mit_seitenkarte(Karte(self.regeln_controller.view), self.regeln_controller.view.filter, "Suche")
+
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         tabs.tabBar().setDrawBase(False)  # die Linie zieht die Menüleiste über die ganze Breite (style.qss)
         tabs.addTab(_seite(fruchtfolge), "Fruchtfolgetabelle")
         tabs.addTab(_seite(saisonplanung), "Saisonplanung")
         tabs.addTab(_seite(pflanzenliste), "Pflanzenliste")
+        self._seite_regeln = _seite(regeln)
+        tabs.addTab(self._seite_regeln, "Regeln")
         # Beim Öffnen neu berechnen: Fruchtfolgetabelle oder Pflanzendaten können sich geändert haben.
         self._seite_saisonplanung = tabs.widget(1)
         tabs.currentChanged.connect(
             lambda i: (self.saisonplanung_controller.aktualisieren(), self._planung_hoehen_setzen())
-            if tabs.widget(i) is self._seite_saisonplanung else None)
+            if tabs.widget(i) is self._seite_saisonplanung
+            else self.regeln_controller.aktualisieren() if tabs.widget(i) is self._seite_regeln else None)
         self.tabs = tabs
 
         # Pflanzen-ToDo als Seitenpanel neben der Tabelle (verschiebbar, über "Ansicht" ein- und ausblendbar)
@@ -290,6 +298,11 @@ class Hauptfenster(QMainWindow):
             if splitter.sizes()[1] == 0:  # Card ganz zugeklappt
                 splitter.setSizes([sum(splitter.sizes()) - BREITE_EINSTELLUNGEN, BREITE_EINSTELLUNGEN])
 
+    def _regel_zeigen(self, schluessel: str) -> None:
+        """„Warum?“ in der Fruchtfolgetabelle: Reiter „Regeln“ öffnen und die Regel hervorheben."""
+        self.tabs.setCurrentWidget(self._seite_regeln)
+        self.regeln_controller.view.zeige_regel(schluessel)
+
     def _theme_geaendert(self) -> None:
         """Neue Farben: Schatten der Cards und alle selbst gefärbten Zellen neu setzen."""
         self._knopf_beschriften()
@@ -299,6 +312,7 @@ class Hauptfenster(QMainWindow):
         self.tabelle_controller.saisons_pruefen()
         self.aussaat_controller.aktualisieren()
         self.pflanzenliste_controller.aktualisieren()
+        self.regeln_controller.aktualisieren()
         self.todo_controller.aktualisieren()
         if self.tabs.currentWidget() is self._seite_saisonplanung:
             self.saisonplanung_controller.aktualisieren()

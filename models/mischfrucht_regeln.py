@@ -14,6 +14,7 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
+from models.fruchtfolge_regeln import Grund
 from models.komplexe_regeln import Saisons, anbaupause
 from models.mischkultur import RUBRIKEN, Mischkultur
 from models.pflanzendaten import Pflanze, Pflanzendaten
@@ -143,6 +144,6 @@ class MischfruchtRegeln:
             for pflanze, mischfrucht in self._pflanzen(saison):
                 grund = self.rueckblick(saisons, s, pflanze, nur_mischfruechte=not mischfrucht)
                 if grund:
-                    gruende[mischfrucht].append(grund)
+                    gruende[mischfrucht].append(Grund(grund, "mischfrucht"))
             ergebnis.append(gruende)
         return ergebnis

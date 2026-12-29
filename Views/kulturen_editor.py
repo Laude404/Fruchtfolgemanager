@@ -10,6 +10,7 @@ aus dem neuen Zustand (ZellenZustand) wieder auf.
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+from html import escape
 from typing import Callable
 
 from PyQt6 import sip
@@ -25,9 +26,17 @@ from PyQt6.QtWidgets import (
 )
 
 from models.kulturdaten import MONATE
+from Views.theme import farbe
 from Views.zellen_editor import PflanzenSuche, ZellenEditor
 
 KEIN_MONAT = 0  # Eintrag "–" im Monats-Dropdown
+
+
+@dataclass
+class Meldung:
+    """Kurzer Text unter den Kulturen, mit Link „Warum?“ zum Reiter „Regeln“."""
+    text: str
+    regel: str = ""     # Schlüssel der Regel, leer = kein Link
 
 
 @dataclass
@@ -39,7 +48,7 @@ class EditorKultur:
     monat_optionen: list[int] = field(default_factory=list)
     monat_fest: bool = False             # Überwinterer aus dem Vorjahr: Monat nicht änderbar
     warnung: str = ""                    # Gründe "nicht empfohlen"
-    hinweis: str = ""                    # gut zu wissen, steht unter den Kulturen
+    meldungen: list[Meldung] = field(default_factory=list)  # stehen unter den Kulturen
 
 
 @dataclass
@@ -79,6 +88,7 @@ class KulturenEditor(ZellenEditor):
     pflanze_gewaehlt = pyqtSignal(int, str)   # Kultur-Nr. (0 = erste), Pflanzenname
     monat_gewaehlt = pyqtSignal(int, int)     # Kultur-Nr., Monat 1-12 (0 = keiner)
     kultur_entfernen = pyqtSignal()           # letzte Kultur entfernen
+    regel_gewuenscht = pyqtSignal(str)        # „Warum?“ angeklickt: Schlüssel der Regel
 
     def __init__(self, abruf: Callable[[], ZellenZustand], parent=None):
         super().__init__(abruf, parent)
@@ -108,6 +118,10 @@ class KulturenEditor(ZellenEditor):
         self.grund = QLabel("")
         self.grund.setObjectName("kulturen_grund")
         self.grund.setWordWrap(True)
+        self.grund.setTextFormat(Qt.TextFormat.RichText)
+        self.grund.setTextInteractionFlags(Qt.TextInteractionFlag.LinksAccessibleByMouse)
+        self.grund.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # wie bei den Knöpfen
+        self.grund.linkActivated.connect(self.regel_gewuenscht)
         knoepfe = QHBoxLayout()
         knoepfe.setContentsMargins(0, 0, 0, 0)
         knoepfe.addWidget(self.btn_plus)
@@ -207,10 +221,16 @@ class KulturenEditor(ZellenEditor):
         elif erste_leer:
             self.grund.setText(f"{len(z.kulturen[0].name_optionen)} Pflanzen passen als Fruchtfolgeglied.")
         else:
-            hinweise = [f"{k.name}: {k.hinweis}." for k in z.kulturen if k.hinweis]
-            self.grund.setText("\n".join(hinweise + ([] if z.hinzufuegen else [z.grund])))
+            zeilen = [self._meldung_html(k.name, m) for k in z.kulturen for m in k.meldungen]
+            self.grund.setText("<br>".join(zeilen + ([] if z.hinzufuegen else [escape(z.grund)])))
         self.grund.setVisible(bool(self.grund.text()))
         self._groesse_anpassen()
+
+    @staticmethod
+    def _meldung_html(name: str, meldung: Meldung) -> str:
+        link = (f' <a style="color: {farbe("primaer").name()}" href="{escape(meldung.regel)}">Warum?</a>'
+                if meldung.regel else "")
+        return f"{escape(name)}: {escape(meldung.text)}.{link}"
 
     def _aktivieren(self, widget, an: bool) -> None:
         """Wie setEnabled, aber den Fokus vorher in die Pflanzen-Auswahl holen (siehe __init__)."""
