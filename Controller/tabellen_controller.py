@@ -4,12 +4,12 @@ from __future__ import annotations
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMessageBox
 
-from models.fruchtfolge_regeln import GRUNDAUFBAU, KUERZEL, Fruchtfolgeregeln
+from models.fruchtfolge_regeln import GRUNDAUFBAU, KUERZEL, Fruchtfolgeregeln, Grund
 from models.komplexe_regeln import KomplexeRegeln, Saisons
 from models.mischfrucht_regeln import MischfruchtRegeln, beschreibung
 from models.kulturfolge import Kultur, alle_namen, erste_kultur_ersetzen, erster_name, zelle_lesen, zelle_schreiben
 from models.pflanzendaten import GRUENDUENGUNG, Pflanze, Pflanzendaten
-from models.regelwerk import regeln
+from models.regelwerk import Regelmeldung, regeln
 from models.tabellenstand import Tabellenstand
 from models.zyklus_operationen import (
     ausgefuellte_laenge,
@@ -164,21 +164,23 @@ class FruchtfolgeTabellenController:
         return [((list(p.gruende) if p is not None and not p.empfohlen else []) + haupt, misch)
                 for p, (haupt, misch) in zip(pruefungen, mischfruechte)]
 
-    def regel_titel(self, schluessel: str) -> str:
-        return self._regel_titel.get(schluessel, schluessel)
-
-    def regeln_der_zelle(self, zeile: int, spalte: int) -> list[tuple[str, str]]:
-        """Regeln, zu denen es in der Zelle eine Warnung oder einen Hinweis gibt: (Schlüssel, Titel)."""
+    def regeln_der_zelle(self, zeile: int, spalte: int) -> list[Regelmeldung]:
+        """Alle Warnungen und Hinweise der Zelle, Warnungen zuerst."""
         s = spalte - START_SPALTE
         if s < 0 or self.view.text(zeile, spalte) in ("", FUELLUNG):
             return []
+        saison = self.saisons(zeile)[s]
+        gruende: list[tuple[str, Grund, bool]] = []  # Pflanze, Grund, ist Warnung
         if self.view.ist_komplex():
-            gruende = [g for p in self.komplexe_regeln.pruefe_zeile(self.saisons(zeile))[s] if p is not None
-                       for g in p.gruende + p.hinweise]
+            for kultur, p in zip(saison, self.komplexe_regeln.pruefe_zeile(self.saisons(zeile))[s]):
+                if p is not None:
+                    gruende += [(kultur.name, g, True) for g in p.gruende] + [(kultur.name, g, False) for g in p.hinweise]
         else:
             haupt, misch = self.gruende_der_zeile(zeile)[s]
-            gruende = haupt + misch
-        return [(schluessel, self.regel_titel(schluessel)) for schluessel in dict.fromkeys(g.regel for g in gruende)]
+            gruende = [(saison[0].name, g, True) for g in haupt] + [(saison[0].misch, g, True) for g in misch]
+        meldungen = [Regelmeldung(g.regel, f"{name}: {self._regel_titel.get(g.regel, g.regel)}", f"{name}: {g}", warnung)
+                     for name, g, warnung in gruende]
+        return sorted(dict.fromkeys(meldungen), key=lambda m: not m.warnung)
 
     def _mischfrucht_text(self, saison: list[Kultur]) -> str:
         """Tooltip einer Zelle mit Mischfrucht: Anordnung, Zeitpunkt und Hinweis."""

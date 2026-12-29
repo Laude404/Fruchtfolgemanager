@@ -6,7 +6,7 @@ from typing import Callable
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QLocale, QPersistentModelIndex, QPoint, QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QPen
+from PyQt6.QtGui import QBrush, QColor, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -32,6 +32,7 @@ from PyQt6.QtWidgets import (
 from models.kulturfolge import MISCH_TRENNER, TRENNER, alle_namen, erster_name, zelle_lesen
 from models.anbaudaten import zahl_text
 from models.mischkultur import RUBRIKEN
+from models.regelwerk import Regelmeldung
 from models.tabellenstand import STANDARD_BREITE, STANDARD_LAENGE, BeetStand, Tabellenstand
 from Views.bausteine import HoverDelegate, Umschalter, hat_hintergrund, hover_aktivieren, leise
 from Views.kulturen_editor import KulturenEditor, ZellenZustand
@@ -62,12 +63,21 @@ ROLLE_AUFBAUART = Qt.ItemDataRole.UserRole       # voller Name der Aufbauart (Au
 ROLLE_LETZTER_WERT = Qt.ItemDataRole.UserRole + 1  # zuletzt angenommener Text (Pflanzenzellen)
 ROLLE_BREITE = Qt.ItemDataRole.UserRole + 2        # Beetbreite in m (Beet-Spalte)
 ROLLE_LAENGE = Qt.ItemDataRole.UserRole + 3        # Beetlänge in m (Beet-Spalte)
+ROLLE_WARNUNG = Qt.ItemDataRole.UserRole + 5       # Zelle hat Warnungen: rotes Ausrufezeichen
 ROLLE_UEBERHANG = Qt.ItemDataRole.UserRole + 4     # Kulturen aus Nachbarsaisons: (oben, unten), nur Anzeige
 
 # Zellfarben kommen aus dem Theme (Views/theme.py): Warnung, Füllung, unvollständig, Markierung, Aufbauart
 FARBE_STUFE = {"nicht_empfohlen": "warn_flaeche", "fuellung": "im_beet", "unvollstaendig": "fehler_flaeche"}
+ZEICHEN_GROESSE = 16  # rotes Ausrufezeichen in Zellen mit Warnung
+ZEICHEN_RAND = 4
 ZEHRER_KURZ = {"Starkzehrer": "Stark", "Mittelstarkzehrer": "Mittel", "Schwachzehrer": "Schwach",
                "Gründüngung": "Gründüngung"}
+
+
+def zeichen_rechteck(zelle: QRect) -> QRect:
+    """Platz des Ausrufezeichens: oben rechts in der Zelle."""
+    return QRect(zelle.right() - ZEICHEN_RAND - ZEICHEN_GROESSE, zelle.top() + ZEICHEN_RAND + 1,
+                 ZEICHEN_GROESSE, ZEICHEN_GROESSE)
 
 
 class ZellenDelegate(HoverDelegate):
@@ -81,6 +91,7 @@ class ZellenDelegate(HoverDelegate):
     misch_hauptfrucht = pyqtSignal(int, int, str)     # Zeile, Spalte, Hauptfrucht
     misch_mischfrucht = pyqtSignal(int, int, str)     # Zeile, Spalte, Mischfrucht (leer = ohne)
     regel_gewuenscht = pyqtSignal(str)                # „Warum?“: Schlüssel der Regel
+    warnungen_gewuenscht = pyqtSignal(int, int, QPoint)  # Zeile, Spalte, Stelle für die Liste (global)
     zellen_editor_neu = pyqtSignal(object, object)    # ZellenEditor, QPersistentModelIndex seiner Zelle
 
     def __init__(self, vorschlaege: Callable[[int, int], list[str]],
@@ -128,16 +139,33 @@ class ZellenDelegate(HoverDelegate):
             painter.fillRect(option.rect, farbe("hover"))
         QStyledItemDelegate.paint(self, painter, option, index)  # Hintergrund, Auswahl, Text (einfache Tabelle)
         if self._kaesten(index):
-            self._kulturen_zeichnen(painter, option, index.data() or "", index.data(ROLLE_UEBERHANG))
+            self._kulturen_zeichnen(painter, option, index.data() or "", index.data(ROLLE_UEBERHANG),
+                                   bool(index.data(ROLLE_WARNUNG)))
         if self._ist_hervorgehoben(index):
             painter.save()
             painter.setPen(QPen(farbe("markierung_rand"), 2))
             painter.drawRect(option.rect.adjusted(1, 1, -1, -1))
             painter.restore()
+        if index.data(ROLLE_WARNUNG):
+            self._zeichen_malen(painter, zeichen_rechteck(option.rect))
         self.linien_zeichnen(painter, option.rect)
 
     @staticmethod
-    def _kulturen_zeichnen(painter, option, text: str, ueberhang=None) -> None:
+    def _zeichen_malen(painter, rechteck: QRect) -> None:
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(farbe("fehler"))
+        painter.drawEllipse(rechteck)
+        painter.setPen(farbe("g1"))
+        schrift = painter.font()
+        schrift.setBold(True)
+        painter.setFont(schrift)
+        painter.drawText(rechteck, int(Qt.AlignmentFlag.AlignCenter), "!")
+        painter.restore()
+
+    @staticmethod
+    def _kulturen_zeichnen(painter, option, text: str, ueberhang=None, warnung: bool = False) -> None:
         """Die Kulturen stehen untereinander, oben beginnend (nicht senkrecht zentriert). Zwischen zwei Kulturen
         steht ein feiner Strich, so sieht man, dass sie nacheinander wachsen und nicht zusammen.
         Kulturen, die aus der Vorsaison noch stehen oder in die nächste überwintern, sind grau."""
@@ -161,6 +189,8 @@ class ZellenDelegate(HoverDelegate):
                 painter.drawLine(links, mitte, links + breite, mitte)
             painter.setPen(farbe("g4" if len(oben) <= nr < len(oben) + len(eigene) else "g3"))
             innen = QRect(links + 2, y, breite - 2, hoehe)
+            if warnung and nr == 0:  # Platz für das Ausrufezeichen
+                innen.setRight(zeichen_rechteck(option.rect).left() - 2)
             painter.drawText(innen, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                              metrik.elidedText(teil, Qt.TextElideMode.ElideRight, innen.width()))
             y += hoehe + KASTEN_ABSTAND
@@ -220,6 +250,8 @@ class ZellenDelegate(HoverDelegate):
         editor.pflanze_gewaehlt.connect(lambda k, name: self.kultur_pflanze.emit(zelle.row(), zelle.column(), k, name))
         editor.monat_gewaehlt.connect(lambda k, monat: self.kultur_monat.emit(zelle.row(), zelle.column(), k, monat))
         editor.regel_gewuenscht.connect(self.regel_gewuenscht)
+        editor.warnungen_gewuenscht.connect(
+            lambda stelle: self.warnungen_gewuenscht.emit(zelle.row(), zelle.column(), stelle))
         editor.kultur_entfernen.connect(lambda: self.kultur_entfernen.emit(zelle.row(), zelle.column()))
         self.zellen_editor_neu.emit(editor, zelle)
         return editor
@@ -303,6 +335,7 @@ class FruchtfolgeTabelle(QTableWidget):
     Sie ist nur so hoch wie ihre Zeilen, damit „+ Beet“ direkt darunter steht. Reicht der Platz nicht,
     wird sie kleiner und scrollt."""
     entf_gedrueckt = pyqtSignal()
+    zeichen_geklickt = pyqtSignal(int, int, QPoint)  # Ausrufezeichen: Zeile, Spalte, Stelle für die Liste (global)
 
     def __init__(self, *args):
         super().__init__(*args)
@@ -340,11 +373,32 @@ class FruchtfolgeTabelle(QTableWidget):
                     return  # ein normaler Editor ist offen
         self.setState(QAbstractItemView.State.NoState)
 
+    def _zeichen_bei(self, stelle: QPoint):
+        """Zelle, deren Ausrufezeichen an dieser Stelle liegt, sonst None."""
+        index = self.indexAt(stelle)
+        if index.isValid() and index.data(ROLLE_WARNUNG) and zeichen_rechteck(self.visualRect(index)).contains(stelle):
+            return index
+        return None
+
+    def mouseMoveEvent(self, event):
+        super().mouseMoveEvent(event)
+        if self._zeichen_bei(event.position().toPoint()) is not None:
+            self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
+        else:
+            self.viewport().unsetCursor()
+
     def mousePressEvent(self, event):
+        index = self._zeichen_bei(event.position().toPoint())
+        if index is not None and event.button() == Qt.MouseButton.LeftButton:
+            stelle = zeichen_rechteck(self.visualRect(index)).bottomLeft()
+            self.zeichen_geklickt.emit(index.row(), index.column(), self.viewport().mapToGlobal(stelle))
+            return  # nur die Liste öffnen, die Zelle weder markieren noch bearbeiten
         self._haengenden_zustand_loesen()
         super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):
+        if self._zeichen_bei(event.position().toPoint()) is not None:
+            return
         self._haengenden_zustand_loesen()
         super().mouseDoubleClickEvent(event)
 
@@ -406,7 +460,7 @@ class FruchtfolgeTabelleView(QWidget):
                                     "Doppelklick auf eine Saison-Zelle: Pflanzen und Beetstart-Monat wählen,\n"
                                     "mit „+ Kultur“ / „− Kultur“ weitere Kulturen planen.\n"
                                     "Fertige Kulturen zum Ändern anklicken.\n"
-                                    "„Warum?“ öffnet die passende Regel im Reiter „Regeln“.\n"
+                                    "Rotes Ausrufezeichen: Warnungen ansehen, ein Klick darauf öffnet die Regel.\n"
                                     "Die Aussaattabelle darunter zeigt die Kulturen der markierten Zelle.\n"
                                     "Geprüft werden Anbaupausen, der Abstand zwischen Starkzehrern und ob das Beet frei ist.\n"
                                     "Die Aufbauart gibt hier nur die Länge des Zyklus vor.\n\n"
@@ -482,7 +536,8 @@ class FruchtfolgeTabelleView(QWidget):
             signal.connect(lambda zeile, spalte, *_: self._in_arbeit_merken(zeile, spalte))  # vor dem Schreiben
             signal.connect(weiter)
         self._delegate.regel_gewuenscht.connect(self.regel_gewuenscht)
-        self._regel_quelle: Callable[[int, int], list[tuple[str, str]]] = lambda _z, _s: []
+        self._delegate.warnungen_gewuenscht.connect(self._warnungen_zeigen)
+        self._regel_quelle: Callable[[int, int], list[Regelmeldung]] = lambda _z, _s: []
         self._delegate.misch_hauptfrucht.connect(self._misch_hauptfrucht)
         self._delegate.misch_mischfrucht.connect(self._misch_mischfrucht)
         self.tabelle.setItemDelegate(self._delegate)
@@ -542,6 +597,7 @@ class FruchtfolgeTabelleView(QWidget):
         self.btn_plus.clicked.connect(self._plus_menue)
         self.btn_fuellen.clicked.connect(self.fuellen_gewuenscht)
         self.tabelle.entf_gedrueckt.connect(self._entf)
+        self.tabelle.zeichen_geklickt.connect(self._warnungen_zeigen)
         self.komplex_box.toggled.connect(self._komplex_umschalten)
         self.mischfrucht_box.toggled.connect(self._mischfrucht_umschalten)
         self.tabelle.currentCellChanged.connect(lambda z, s, _z, _s: self._andere_zelle(z, s))
@@ -651,8 +707,8 @@ class FruchtfolgeTabelleView(QWidget):
         """Liefert dem Zellen-Editor (mehrere Kulturen) Auswahl und Prüfung einer Zelle."""
         self._delegate.kulturen_zustand = zustand
 
-    def setze_regel_quelle(self, regeln: Callable[[int, int], list[tuple[str, str]]]) -> None:
-        """Liefert dem Kontextmenü die Regeln (Schlüssel, Titel), zu denen eine Zelle Meldungen hat."""
+    def setze_regel_quelle(self, regeln: Callable[[int, int], list[Regelmeldung]]) -> None:
+        """Liefert die Warnungen und Hinweise einer Zelle (Ausrufezeichen und Kontextmenü)."""
         self._regel_quelle = regeln
 
     def setze_mischfrucht_quelle(self, zustand: Callable[[int, int], MischfruchtZustand]) -> None:
@@ -894,15 +950,33 @@ class FruchtfolgeTabelleView(QWidget):
         elif beete:
             self.beete_loeschen.emit(beete)
 
+    def _regeln_eintragen(self, menue: QMenu, zeile: int, spalte: int) -> bool:
+        """Kurze Warnungen und Hinweise der Zelle, ein Klick öffnet die Regel. False, wenn es keine gibt."""
+        meldungen = self._regel_quelle(zeile, spalte)
+        menue.setToolTipsVisible(True)
+        for ueberschrift, warnung in (("Nicht empfohlen", True), ("Gut zu wissen", False)):
+            passend = [m for m in meldungen if m.warnung == warnung]
+            if passend:
+                menue.addAction(ueberschrift).setEnabled(False)  # Überschrift, nicht wählbar
+            for m in passend:
+                eintrag = menue.addAction(f"{m.kurz}  ›", lambda _=False, regel=m.regel: self.regel_gewuenscht.emit(regel))
+                eintrag.setToolTip(m.text)
+        return bool(meldungen)
+
+    def _warnungen_zeigen(self, zeile: int, spalte: int, stelle: QPoint) -> None:
+        """Klick auf das rote Ausrufezeichen: Liste der Warnungen direkt darunter."""
+        menue = QMenu(self)
+        menue.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
+        if self._regeln_eintragen(menue, zeile, spalte):
+            menue.popup(stelle)
+
     def _kontextmenue(self, position) -> None:
         index = self.tabelle.indexAt(position)
         if index.isValid() and index.row() not in self.markierte_zeilen():
             self.tabelle.selectRow(index.row())
         zeilen = self.markierte_zeilen()
         menue = QMenu(self)
-        for schluessel, titel in (self._regel_quelle(index.row(), index.column()) if index.isValid() else []):
-            menue.addAction(f"Warum? {titel}", lambda _=False, regel=schluessel: self.regel_gewuenscht.emit(regel))
-        if menue.actions():
+        if index.isValid() and self._regeln_eintragen(menue, index.row(), index.column()):
             menue.addSeparator()
         menue.addAction("Fruchtfolgeglieder versetzt anlegen", lambda: self.versetzt_anlegen.emit(zeilen))
         menue.addAction("◀ Nach links verschieben", lambda: self.verschieben.emit(zeilen, 1))
@@ -1124,5 +1198,6 @@ class FruchtfolgeTabelleView(QWidget):
             item.setBackground(QBrush(farbe(FARBE_STUFE[stufe])))
         else:
             item.setData(Qt.ItemDataRole.BackgroundRole, None)  # keine eigene Farbe: Card-Farbe und Hover
+        item.setData(ROLLE_WARNUNG, stufe == "nicht_empfohlen")
         item.setToolTip(tooltip)
         self._gesperrt = False

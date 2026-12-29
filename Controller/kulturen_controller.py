@@ -68,9 +68,8 @@ class KulturenController:
                 monate = self.regeln.monate(pflanze, ab) if pflanze is not None and ab else []
             if pflanze is None:
                 warnung = warnung or "Nicht in der Pflanzenliste"
-            # Warnungen nur mit dem Namen der Regel, der ganze Satz steht im Tooltip der Kultur
-            meldungen = ([Meldung(self.tc.regel_titel(g.regel), g.regel) for g in pruefung.gruende]
-                         + [Meldung(h, h.regel) for h in pruefung.hinweise]) if pruefung is not None else []
+            # Nur Hinweise, die Warnungen öffnet das rote Ausrufezeichen
+            meldungen = [Meldung(h, h.regel) for h in pruefung.hinweise] if pruefung is not None else []
             eintraege.append(EditorKultur(kultur.name, optionen, kultur.monat, monate, kultur.vorjahr, warnung,
                                           meldungen))
 

@@ -63,6 +63,15 @@ class Regel:
         return self.gilt_fuer or ", ".join(self.pflanzen)
 
 
+@dataclass(frozen=True)
+class Regelmeldung:
+    """Eine Warnung oder ein Hinweis zu einer Zelle, mit der Regel dahinter."""
+    regel: str       # Schlüssel der Regel
+    kurz: str        # "Tomate: Abstand Starkzehrer"
+    text: str        # ganzer Satz
+    warnung: bool
+
+
 def _jahre(anzahl: int) -> str:
     return "1 Jahr" if anzahl == 1 else f"{anzahl} Jahre"
 

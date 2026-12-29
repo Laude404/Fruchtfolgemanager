@@ -4,7 +4,7 @@
 Die App erklärt ihre Regeln.
 
 - Neuer Reiter „Regeln“: alle Regeln der einfachen und der komplexen Tabelle mit Wert, Begründung, Sicherheit und Quelle. Die Suche zeigt, welche Regeln für eine Pflanze gelten
-- „Warum?“ neben jeder Warnung und jedem Hinweis im Zellen-Editor öffnet die passende Regel. In beiden Tabellen geht das auch per Rechtsklick auf eine Zelle
+- Rotes Ausrufezeichen in jeder Zelle mit einer Warnung, in der einfachen und der komplexen Tabelle. Ein Klick zeigt die Warnungen in Kurzform, ein weiterer Klick öffnet die passende Regel. Das geht auch per Rechtsklick auf die Zelle
 
 ## 0.1.2 (Testversion)
 „Mehrere Kulturen pro Saison“ hat neue Regeln und lässt sich einfacher bedienen. Die einfache Tabelle bleibt, wie sie war.

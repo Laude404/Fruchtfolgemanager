@@ -14,7 +14,7 @@ from html import escape
 from typing import Callable
 
 from PyQt6 import sip
-from PyQt6.QtCore import Qt, QTimer, pyqtSignal
+from PyQt6.QtCore import QPoint, Qt, QTimer, pyqtSignal
 from PyQt6.QtWidgets import (
     QApplication,
     QComboBox,
@@ -34,7 +34,7 @@ KEIN_MONAT = 0  # Eintrag "–" im Monats-Dropdown
 
 @dataclass
 class Meldung:
-    """Kurzer Text unter den Kulturen, mit Link „Warum?“ zum Reiter „Regeln“."""
+    """Hinweis unter den Kulturen, mit Link „Warum?“ zum Reiter „Regeln“."""
     text: str
     regel: str = ""     # Schlüssel der Regel, leer = kein Link
 
@@ -89,6 +89,7 @@ class KulturenEditor(ZellenEditor):
     monat_gewaehlt = pyqtSignal(int, int)     # Kultur-Nr., Monat 1-12 (0 = keiner)
     kultur_entfernen = pyqtSignal()           # letzte Kultur entfernen
     regel_gewuenscht = pyqtSignal(str)        # „Warum?“ angeklickt: Schlüssel der Regel
+    warnungen_gewuenscht = pyqtSignal(QPoint)  # rotes Ausrufezeichen angeklickt: Stelle für die Liste (global)
 
     def __init__(self, abruf: Callable[[], ZellenZustand], parent=None):
         super().__init__(abruf, parent)
@@ -111,7 +112,15 @@ class KulturenEditor(ZellenEditor):
         self.btn_minus.setToolTip("Letzte Kultur der Saison entfernen")
         # Die Knöpfe nehmen keinen Fokus: Wird ein Widget mit Fokus deaktiviert, gibt Qt den Fokus weiter,
         # die Tabelle wertet das wie Tab und schließt den Editor (führte unter Windows zum Absturz).
-        for knopf in (self.btn_plus, self.btn_minus):
+        self.btn_warnung = QPushButton("!")
+        self.btn_warnung.setObjectName("warnzeichen")
+        self.btn_warnung.setFixedSize(20, 20)
+        self.btn_warnung.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.btn_warnung.setToolTip("Warnungen anzeigen")
+        self.btn_warnung.setVisible(False)
+        self.btn_warnung.clicked.connect(lambda: self.warnungen_gewuenscht.emit(
+            self.btn_warnung.mapToGlobal(QPoint(0, self.btn_warnung.height()))))
+        for knopf in (self.btn_plus, self.btn_minus, self.btn_warnung):
             knopf.setFocusPolicy(Qt.FocusPolicy.NoFocus)
         self.btn_plus.clicked.connect(self._plus)
         self.btn_minus.clicked.connect(self._minus)
@@ -127,6 +136,7 @@ class KulturenEditor(ZellenEditor):
         knoepfe.addWidget(self.btn_plus)
         knoepfe.addWidget(self.btn_minus)
         knoepfe.addStretch()
+        knoepfe.addWidget(self.btn_warnung)
 
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
@@ -212,6 +222,7 @@ class KulturenEditor(ZellenEditor):
             self._monat_fuellen(neu.monat, EditorKultur(None))
 
         erste_leer = z.kulturen and z.kulturen[0].name is None
+        self.btn_warnung.setVisible(any(k.warnung for k in z.kulturen))
         self._aktivieren(self.btn_plus, z.hinzufuegen and not self._neue_zeile)
         self.btn_plus.setToolTip("Weitere Kultur nach der Ernte in dieser Saison planen" if z.hinzufuegen
                                  else z.grund)
