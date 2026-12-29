@@ -1,9 +1,10 @@
 """Regeln der komplexen Fruchtfolgetabelle: mehrere Kulturen pro Saison (ohne Oberfläche).
 
 Eine Zeile ist eine Liste von Saisons, jede Saison eine Liste von Kulturen (models.kulturfolge).
-Die erste Kultur einer Saison ist das Fruchtfolgeglied: Für sie gelten die bekannten Regeln
+Das erste Gemüse einer Saison ist das Fruchtfolgeglied: Für es gelten die bekannten Regeln
 (Pflanzenfamilie, Zehrertyp, Kohl, Gründüngung) aus models.fruchtfolge_regeln.
-Die Folgesaison bezieht sich auf den Zehrertyp der ersten Kultur.
+Die Folgesaison bezieht sich auf den Zehrertyp dieses Glieds. Eine Gründüngung davor (zum Beispiel
+überwinterter Roggen) ist nur dann selbst ein Glied, wenn die Aufbauart an dieser Stelle eine verlangt.
 
 Zusätzlich (Kontext "Komplexe Fruchtfolgetabelle", Entscheidungen 2026-11-26/27):
 - Weitere Kulturen der Saison: gleicher oder niedrigerer Zehrertyp als die erste Kultur,
@@ -15,6 +16,8 @@ Zusätzlich (Kontext "Komplexe Fruchtfolgetabelle", Entscheidungen 2026-11-26/27
   Unabhängig davon folgt nie dieselbe Familie direkt auf die Vorsaison.
   Mischfrüchte (aus der einfachen Tabelle übernommen) zählen dabei wie eigene Kulturen.
 - Zeit: Eine weitere Kultur beginnt erst nach dem Erntebeginn der vorherigen (Monatsgenau).
+  Gründüngung macht dem Gemüse früher Platz: Sie wird eingearbeitet, sobald es passt (siehe frei_ab).
+- Pflanzen ohne Kulturdaten lassen sich in jedem Monat planen, die App weist nur darauf hin.
 """
 from __future__ import annotations
 
@@ -22,6 +25,7 @@ from models.fruchtfolge_regeln import Fruchtfolgeregeln, Pruefung
 from models.kulturdaten import Zeitraum, monatsname, zeitraum
 from models.kulturfolge import MAX_KULTUREN, Kultur
 from models.pflanzendaten import (
+    GRUENDUENGUNG,
     MITTELSTARKZEHRER,
     SCHWACHZEHRER,
     STARKZEHRER,
@@ -32,6 +36,13 @@ from models.pflanzendaten import (
 ANBAUPAUSE_STANDARD = 3
 ANBAUPAUSE_FAMILIE = {"Kreuzblütler": 4, "Korbblütler": 2, "Baldriangewächse": 1}
 ANBAUPAUSE_PFLANZE = {"erbse": 6}  # nur Erbse nach Erbse, wegen Selbstunverträglichkeit
+
+# Frühester Beetstart nach überwinterter Gründüngung. Eingearbeitet wird meist ab Ende April, solange sie
+# krautig ist, danach 2 bis 3 Wochen warten. Leguminosen bilden erst im April ihre Masse.
+FREI_NACH_WINTERGRUEN = 4
+FREI_NACH_WINTERLEGUMINOSE = 5
+EMPFOHLEN_NACH_WINTERGRUEN = 5
+LEGUMINOSEN = "Schmetterlingsblütler"
 
 _RANG = {STARKZEHRER: 3, MITTELSTARKZEHRER: 2, SCHWACHZEHRER: 1}
 
@@ -75,8 +86,44 @@ class KomplexeRegeln:
     def _pflanze(self, kultur: Kultur | None) -> Pflanze | None:
         return None if kultur is None else self.daten.finde_pflanze(kultur.name)
 
-    def _erste_glieder(self, saisons: Saisons) -> list[Pflanze | None]:
-        return [self._pflanze(s[0]) if s else None for s in saisons]
+    def _glieder(self, aufbauart: str, saisons: Saisons) -> tuple[list[Pflanze | None], dict[tuple[int, int], int]]:
+        """Fruchtfolgeglieder der Zeile und wo sie stehen: (Saison, Kultur) -> Stelle in der Liste.
+
+        Pro Saison ein Glied. Nur im Gründüngungsjahr der Aufbauart können es zwei sein: die Gründüngung
+        und ein Starkzehrer dahinter, der dann schon zum nächsten Zyklus gehört.
+        """
+        glieder: list[Pflanze | None] = []
+        stellen: dict[tuple[int, int], int] = {}
+        letztes = None
+
+        def glied(s: int, k: int, pflanze: Pflanze) -> None:
+            nonlocal letztes
+            stellen[(s, k)] = len(glieder)
+            glieder.append(pflanze)
+            letztes = pflanze
+
+        for s, saison in enumerate(saisons):
+            pflanzen = [self._pflanze(kultur) for kultur in saison]
+            if not pflanzen or pflanzen[0] is None:
+                glieder.append(None)
+                continue
+            if not pflanzen[0].ist_gruenduengung:
+                glied(s, 0, pflanzen[0])
+                continue
+            gemuese = next((k for k, p in enumerate(pflanzen) if p is not None and not p.ist_gruenduengung), None)
+            verlangt = (letztes is not None
+                        and self.basis.naechster_zehrertyp(aufbauart, letztes.zehrertyp) == GRUENDUENGUNG)
+            if verlangt:
+                glied(s, 0, pflanzen[0])
+                if gemuese is not None and pflanzen[gemuese].zehrertyp == STARKZEHRER:
+                    glied(s, gemuese, pflanzen[gemuese])
+            elif gemuese is not None:
+                glied(s, gemuese, pflanzen[gemuese])
+            elif saison[0].vorjahr:
+                glieder.append(None)  # überwinterte Gründüngung, das Gemüse der Saison fehlt noch
+            else:
+                glied(s, 0, pflanzen[0])
+        return glieder, stellen
 
     def zeitraum_von(self, kultur: Kultur) -> Zeitraum | None:
         """Belegung des Beets durch die Kultur, None solange kein Monat gewählt ist."""
@@ -84,27 +131,56 @@ class KomplexeRegeln:
             return None
         return zeitraum(self.daten.kulturdaten_von(kultur.name), kultur.monat, kultur.vorjahr)
 
+    def frei_ab(self, kultur: Kultur) -> int | None:
+        """Erster Monat (Monatszahl), in dem nach der Kultur die nächste beginnen kann. None ohne Beetstart."""
+        z = self.zeitraum_von(kultur)
+        if z is None:
+            return None
+        pflanze = self._pflanze(kultur)
+        gruen = pflanze is not None and pflanze.ist_gruenduengung
+        if gruen and kultur.vorjahr:
+            return (FREI_NACH_WINTERLEGUMINOSE if pflanze.pflanzenfamilie == LEGUMINOSEN
+                    else FREI_NACH_WINTERGRUEN)
+        if not z.bekannt:
+            return max(1, z.start + 1)  # keine Kulturdaten: der Nutzer weiß es besser
+        return (z.ernte_von if gruen else z.ernte_bis) + 1
+
     # --- Prüfung einer Kultur ------------------------------------------------
     def pruefe(self, aufbauart: str, saisons: Saisons, s: int, k: int, pflanze: Pflanze,
                kultur: Kultur | None = None) -> Pruefung:
         """Prüft pflanze als Kultur k der Saison s. kultur liefert den Monat (für die Zeitprüfung)."""
         gruende: list[str] = []
-        saison = saisons[s] if s < len(saisons) else []
-
-        if k == 0:
-            gruende += self.basis.pruefe(aufbauart, self._erste_glieder(saisons), s, pflanze).gruende
+        saisons = [list(saison) for saison in saisons]
+        while len(saisons) <= s:
+            saisons.append([])
+        saison = saisons[s]
+        if k < len(saison):
+            saison[k] = saison[k].mit(name=pflanze.name)
         else:
-            gruende += self._innerhalb_saison(saison, k, pflanze)
-            if kultur is not None:
-                gruende += self._zeit(saison, k, kultur)
+            saison.append(Kultur(pflanze.name))
+            k = len(saison) - 1
 
-        gruende += self._anbaupausen(saisons, s, k, pflanze)
-        return Pruefung(empfohlen=not gruende, gruende=gruende)
+        glieder, stellen = self._glieder(aufbauart, saisons)
+        bezug = None
+        if (s, k) in stellen:
+            stelle = stellen[(s, k)]
+            gruende += self.basis.pruefe(aufbauart, glieder, stelle, pflanze).gruende
+            bezug = self.basis.bezugsglied(aufbauart, glieder, stelle)
+        hinweise: list[str] = []
+        if k > 0:
+            gruende += self._innerhalb_saison(saison, k, pflanze)
+        if kultur is not None:
+            gruende += self._zeit(saison, k, kultur)
+            hinweise = self._hinweise(saison, k, kultur, pflanze)
+
+        gruende += self._anbaupausen(saisons, s, pflanze, bezug)
+        return Pruefung(empfohlen=not gruende, gruende=gruende, hinweise=hinweise)
 
     def _innerhalb_saison(self, saison: list[Kultur], k: int, pflanze: Pflanze) -> list[str]:
         gruende = []
-        erste = self._pflanze(saison[0]) if saison else None
-        if erste is not None and not pflanze.ist_gruenduengung and not erste.ist_gruenduengung:
+        davor = [p for p in map(self._pflanze, saison[:k]) if p is not None and not p.ist_gruenduengung]
+        if davor and not pflanze.ist_gruenduengung:
+            erste = davor[0]
             if pflanze.zehrertyp == STARKZEHRER and erste.zehrertyp == STARKZEHRER:
                 gruende.append(f"Pro Saison nicht zwei Starkzehrer ({erste.name} ist schon Starkzehrer)")
             elif _RANG.get(pflanze.zehrertyp, 0) > _RANG.get(erste.zehrertyp, 0):
@@ -122,26 +198,49 @@ class KomplexeRegeln:
     def _zeit(self, saison: list[Kultur], k: int, kultur: Kultur) -> list[str]:
         if kultur.monat is None or k == 0 or k > len(saison):
             return []
-        vorher = self.zeitraum_von(saison[k - 1])
-        if vorher is None or not vorher.bekannt:
+        vorher = saison[k - 1]
+        ab = self.frei_ab(vorher)
+        if ab is None or kultur.monat >= ab:
             return []
-        if kultur.monat <= vorher.ernte_bis:
-            return [f"Beetstart {monatsname(kultur.monat)} liegt nicht hinter dem Erntebeginn von "
-                    f"{saison[k - 1].name} ({monatsname(vorher.ernte_bis)})"]
-        return []
+        return [f"Beetstart {monatsname(kultur.monat)} ist zu früh: Nach {vorher.name} ist das Beet "
+                f"ab {monatsname(ab)} frei"]
 
-    def _anbaupausen(self, saisons: Saisons, s: int, k: int, pflanze: Pflanze) -> list[str]:
-        """Rückblick über die Vorsaisons. Gemeldet wird nur der nächstliegende Konflikt."""
+    def _hinweise(self, saison: list[Kultur], k: int, kultur: Kultur, pflanze: Pflanze) -> list[str]:
+        """Gut zu wissen, spricht aber nicht gegen die Pflanze."""
+        if kultur.monat is None:
+            return []
+        hinweise = []
+        if not pflanze.ist_gruenduengung and not self.zeitraum_von(kultur).bekannt:
+            daten = self.daten.kulturdaten_von(pflanze.name)
+            hinweise.append(("Für diesen Monat gibt es keine Kulturdaten." if daten is not None and daten.dauer
+                             else "Es gibt keine Kulturdaten.")
+                            + " Bitte prüfe selbst, wann das Beet frei wird")
+        vorher = saison[k - 1] if k > 0 else None
+        p = self._pflanze(vorher)
+        if p is not None and p.ist_gruenduengung and vorher.vorjahr and not pflanze.ist_gruenduengung:
+            if self.frei_ab(vorher) <= kultur.monat < EMPFOHLEN_NACH_WINTERGRUEN:
+                hinweise.append(f"{p.name} 2 bis 3 Wochen vorher einarbeiten (bringt wenig Humus). "
+                                f"Für frühe Kulturen passt Phacelia besser")
+            elif kultur.monat == EMPFOHLEN_NACH_WINTERGRUEN:
+                hinweise.append(f"{p.name} Ende April einarbeiten, dann 2 bis 3 Wochen warten: "
+                                f"Beetstart ab Mitte Mai")
+        return hinweise
+
+    def _anbaupausen(self, saisons: Saisons, s: int, pflanze: Pflanze, bezug: Pflanze | None = None) -> list[str]:
+        """Rückblick über die Vorsaisons. Gemeldet wird nur der nächstliegende Konflikt.
+
+        bezug: Glied, das die Grundregel schon mit pflanze verglichen hat (nicht doppelt melden).
+        """
         for abstand in range(1, s + 1):
-            for j, kultur in enumerate(saisons[s - abstand]):
+            for kultur in saisons[s - abstand]:
                 for name, mischfrucht in ((kultur.name, False), (kultur.misch, True)):
                     p = self.daten.finde_pflanze(name) if name else None
                     if p is None:
                         continue
                     pflanzenpause = (p.name.casefold() == pflanze.name.casefold()
                                      and p.name.casefold() in ANBAUPAUSE_PFLANZE)
-                    if k == 0 and j == 0 and abstand == 1 and not mischfrucht and not pflanzenpause:
-                        continue  # das direkte Fruchtfolgeglied meldet schon die Grundregel
+                    if abstand == 1 and p == bezug and not mischfrucht and not pflanzenpause:
+                        continue
                     grund = pausenkonflikt(p, pflanze, abstand, mischfrucht)
                     if grund:
                         return [grund]
@@ -160,9 +259,9 @@ class KomplexeRegeln:
                 pruefung = self.pruefe(aufbauart, saisons, s, k, pflanze, kultur)
                 misch = self.daten.finde_pflanze(kultur.misch) if kultur.misch else None
                 gruende = [] if misch is None else [f"Mischfrucht {misch.name}: {grund}" for grund
-                                                    in self._anbaupausen(saisons, s, MAX_KULTUREN, misch)]
+                                                    in self._anbaupausen(saisons, s, misch)]
                 if gruende:
-                    pruefung = Pruefung(empfohlen=False, gruende=pruefung.gruende + gruende)
+                    pruefung = Pruefung(False, pruefung.gruende + gruende, pruefung.hinweise)
                 zeile.append(pruefung)
             ergebnis.append(zeile)
         return ergebnis
@@ -177,26 +276,19 @@ class KomplexeRegeln:
         vorher = saison[k - 1]
         if vorher.monat is None:
             return None, f"Erst den Beetstart von {vorher.name} wählen."
-        z = self.zeitraum_von(vorher)
-        if z is None or not z.bekannt:
-            return None, f"Für {vorher.name} sind keine Kulturdaten hinterlegt, der Erntebeginn ist unbekannt."
-        if z.ernte_bis >= 12:
+        ab = self.frei_ab(vorher)
+        if ab > 12:
+            z = self.zeitraum_von(vorher)
+            if not z.bekannt:
+                return None, f"Nach {vorher.name} im {monatsname(vorher.monat)} reicht die Saison nicht mehr."
             return None, (f"{vorher.name} beginnt erst {monatsname(z.ernte_bis)} mit der Ernte, "
                           f"für eine weitere Kultur reicht die Saison nicht.")
-        return z.ernte_bis + 1, ""
+        return ab, ""
 
     def monate(self, pflanze: Pflanze, ab: int = 1) -> list[int]:
-        """Mögliche Beetstart-Monate ab Monat ab (nur Monate mit Kulturdaten).
-
-        Gründüngung ohne Kulturdaten darf in jedem Monat dazwischen, andere Pflanzen ohne Daten nicht.
-        """
+        """Mögliche Beetstart-Monate ab Monat ab. Ohne Kulturdaten kommt jeder Monat infrage."""
         daten = self.daten.kulturdaten_von(pflanze.name)
-        if daten and daten.monate:
-            moegliche = daten.monate
-        elif pflanze.ist_gruenduengung:
-            moegliche = list(range(1, 13))
-        else:
-            moegliche = []
+        moegliche = daten.monate if daten and daten.monate else range(1, 13)
         return [m for m in moegliche if m >= ab]
 
     def kandidaten(self, aufbauart: str, saisons: Saisons, s: int, k: int) -> list[Pflanze]:
@@ -206,8 +298,9 @@ class KomplexeRegeln:
             saisons.append([])
         saisons[s] = saisons[s][:k]  # diese und spätere Kulturen der Saison nicht mitzählen
         if k == 0:
-            erlaubt = [p for p in self.basis.empfehlungen(aufbauart, self._erste_glieder(saisons), s)]
-            return [p for p in erlaubt if not self._anbaupausen(saisons, s, 0, p)]
+            return [p for p in self.daten.pflanzen
+                    if not (s == 0 and p.ist_gruenduengung)
+                    and self.pruefe(aufbauart, saisons, s, 0, p).empfohlen]
         ab, _ = self.fruehester_start(saisons[s], k)
         if ab is None:
             return []
@@ -223,6 +316,5 @@ class KomplexeRegeln:
         if ab is None:
             return False, grund
         if not self.kandidaten(aufbauart, saisons, s, len(saison)):
-            return False, (f"Ab {monatsname(ab)} passt nach den Fruchtfolgeregeln keine Pflanze mit "
-                           f"Kulturdaten mehr in diese Saison.")
+            return False, f"Ab {monatsname(ab)} passt nach den Fruchtfolgeregeln keine Pflanze mehr in diese Saison."
         return True, ""

@@ -180,11 +180,16 @@ class FruchtfolgeTabellenController:
             gruende = [f"{kultur.name}: {grund}"
                        for kultur, pruefung in zip(saisons[index], pruefungen)
                        if pruefung is not None for grund in pruefung.gruende]
+            hinweise = [f"{kultur.name}: {hinweis}"
+                        for kultur, pruefung in zip(saisons[index], pruefungen)
+                        if pruefung is not None for hinweis in pruefung.hinweise]
+            zusatz = "\n\nHinweis:\n- " + "\n- ".join(hinweise) if hinweise else ""
             if gruende:
-                self.view.markiere(zeile, spalte, "nicht_empfohlen", "Nicht empfohlen:\n- " + "\n- ".join(gruende))
+                self.view.markiere(zeile, spalte, "nicht_empfohlen",
+                                   "Nicht empfohlen:\n- " + "\n- ".join(gruende) + zusatz)
             else:
                 self.view.markiere(zeile, spalte, "normal", self.view.text(zeile, spalte).replace(" + ", "\n")
-                                   .replace(" & ", " mit Mischfrucht "))
+                                   .replace(" & ", " mit Mischfrucht ") + zusatz)
 
     def _aufbauart_geaendert(self, zeile: int, _name: str) -> None:
         self.zeile_pruefen(zeile)

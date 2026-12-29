@@ -62,7 +62,9 @@ class KulturenController:
                 monate = self.regeln.monate(pflanze, ab) if pflanze is not None and ab else []
             if pflanze is None:
                 warnung = warnung or "Nicht in der Pflanzenliste"
-            eintraege.append(EditorKultur(kultur.name, optionen, kultur.monat, monate, kultur.vorjahr, warnung))
+            hinweis = ". ".join(pruefung.hinweise) if pruefung is not None else ""
+            eintraege.append(EditorKultur(kultur.name, optionen, kultur.monat, monate, kultur.vorjahr, warnung,
+                                          hinweis))
 
         moeglich, grund = self.regeln.weitere_kultur(aufbauart, saisons, s)
         neue = [p.name for p in self.regeln.kandidaten(aufbauart, saisons, s, len(kulturen))] if moeglich else []

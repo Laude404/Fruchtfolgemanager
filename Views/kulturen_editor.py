@@ -37,6 +37,7 @@ class EditorKultur:
     monat_optionen: list[int] = field(default_factory=list)
     monat_fest: bool = False             # Überwinterer aus dem Vorjahr: Monat nicht änderbar
     warnung: str = ""                    # Gründe "nicht empfohlen"
+    hinweis: str = ""                    # gut zu wissen, steht unter den Kulturen
 
 
 @dataclass
@@ -147,7 +148,8 @@ class KulturenEditor(ZellenEditor):
         elif erste_leer:
             self.grund.setText(f"{len(z.kulturen[0].name_optionen)} Pflanzen passen als Fruchtfolgeglied.")
         else:
-            self.grund.setText("" if z.hinzufuegen else z.grund)
+            hinweise = [f"{k.name}: {k.hinweis}." for k in z.kulturen if k.hinweis]
+            self.grund.setText("\n".join(hinweise + ([] if z.hinzufuegen else [z.grund])))
         self.grund.setVisible(bool(self.grund.text()))
         self._groesse_anpassen()
 

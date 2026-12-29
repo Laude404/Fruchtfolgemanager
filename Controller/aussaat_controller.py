@@ -56,10 +56,11 @@ class AussaatController:
             return
         aufbauart = self.tabelle.aufbauart_der_zeile(zeile)
         pruefungen = self.regeln.pruefe_zeile(aufbauart, self.tc.saisons(zeile))[s]
-        self.view.zeige(titel, [self._kultur_zeile(kultur, pruefungen[k] if k < len(pruefungen) else None)
+        self.view.zeige(titel, [self._kultur_zeile(kultur, pruefungen[k] if k < len(pruefungen) else None,
+                                                   kulturen[k + 1] if k + 1 < len(kulturen) else None)
                                 for k, kultur in enumerate(kulturen)])
 
-    def _kultur_zeile(self, kultur: Kultur, pruefung) -> KulturZeile:
+    def _kultur_zeile(self, kultur: Kultur, pruefung, naechste: Kultur | None = None) -> KulturZeile:
         warnung = "\n- ".join(pruefung.gruende) if pruefung is not None and pruefung.gruende else ""
         if kultur.monat is None:
             beetstart = "–"
@@ -82,7 +83,12 @@ class AussaatController:
         z = self.regeln.zeitraum_von(kultur)
         if z is not None:
             farben = monatsfarben(z)
-            if z.bekannt:
+            if (pflanze.ist_gruenduengung and z.bekannt and naechste is not None and naechste.monat
+                    and naechste.monat <= z.ernte_bis):
+                # Die Gründüngung macht der nächsten Kultur Platz und wird vorher eingearbeitet.
+                farben = {monat: stufe for monat, stufe in farben.items() if monat < naechste.monat}
+                hinweise.append(f"vor {naechste.name} ({monatsname(naechste.monat)}) einarbeiten")
+            elif z.bekannt:
                 ernte = monatsname(z.ernte_von)
                 if z.ernte_bis != z.ernte_von:
                     ernte += f" bis {monatsname(z.ernte_bis)}"
@@ -93,6 +99,8 @@ class AussaatController:
             hinweise.append("überwintert aus der Vorsaison")
         elif daten is not None and kultur.monat in daten.ueberwinterung:
             hinweise.append("reicht ins Folgejahr")
+        if pruefung is not None:
+            hinweise += pruefung.hinweise
         return KulturZeile(
             name=pflanze.name, beetstart=beetstart, farben=farben, hinweis=", ".join(hinweise),
             quelle=f"Quelle: {daten.hinweis}" if daten and daten.hinweis else "", warnung=warnung)

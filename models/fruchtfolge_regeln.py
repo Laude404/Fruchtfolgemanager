@@ -29,7 +29,8 @@ KUERZEL = {GRUNDAUFBAU: "G", GRUNDAUFBAU_GRUEN: "GD", GRUNDAUFBAU_KOHL: "K"}
 @dataclass
 class Pruefung:
     empfohlen: bool = True
-    gruende: list[str] = field(default_factory=list)
+    gruende: list[str] = field(default_factory=list)   # Warnungen: nicht empfohlen
+    hinweise: list[str] = field(default_factory=list)  # gut zu wissen, spricht nicht gegen die Pflanze
 
 
 class Fruchtfolgeregeln:
@@ -49,7 +50,7 @@ class Fruchtfolgeregeln:
         return abfolge[(abfolge.index(zehrertyp) + 1) % len(abfolge)]
 
     # --- Prüfung -----------------------------------------------------------
-    def _bezugsglied(self, aufbauart: str, zeile: list[Pflanze | None], index: int) -> Pflanze | None:
+    def bezugsglied(self, aufbauart: str, zeile: list[Pflanze | None], index: int) -> Pflanze | None:
         """Letzte Pflanze vor index. Gründüngung zählt nur, wenn sie zur Aufbauart gehört."""
         mit_gruen = GRUENDUENGUNG in self.abfolge(aufbauart)
         for pflanze in reversed(zeile[:index]):
@@ -75,7 +76,7 @@ class Fruchtfolgeregeln:
             return ergebnis  # Startzelle: nur Gemüse erlaubt, das prüft der Controller
 
         abfolge = self.abfolge(aufbauart)
-        bezug = self._bezugsglied(aufbauart, zeile, index)
+        bezug = self.bezugsglied(aufbauart, zeile, index)
         if bezug is not None:
             # Pflanzenfamilie-Regel
             erlaubt = self.daten.erlaubte_nachfolger.get(bezug.pflanzenfamilie)
