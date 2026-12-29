@@ -38,9 +38,10 @@ from Views.theme import ABSTAND_MITTEL, farbe
 SP_NAME = 0
 SP_FAMILIE = 1
 SP_ZEHRERTYP = 2
-SP_BEZUG = 3
-SP_ANZUCHT = 4
-SP_JAN = 5
+SP_HUMUS = 3
+SP_BEZUG = 4
+SP_ANZUCHT = 5
+SP_JAN = 6
 SP_UEBERWINTERUNG = SP_JAN + 12
 SP_ERNTE = SP_UEBERWINTERUNG + 1
 SP_ERNTE_BIS = SP_ERNTE + 1
@@ -51,24 +52,28 @@ SP_TIEFE = SP_ABSTAND + 1
 SP_SAATMENGE = SP_TIEFE + 1
 SP_ANBAU_HINWEIS = SP_SAATMENGE + 1
 
-KOPF = ["Name", "Familie", "Zehrertyp", "Bezug", "Anzucht\n(Tage)", *MONATE, "Über-\nwinterung",
+KOPF = ["Name", "Familie", "Zehrertyp", "Humus\n(g/m²)", "Bezug", "Anzucht\n(Tage)", *MONATE, "Über-\nwinterung",
         "Ernte\n(Wochen)", "Ernte\nbis",
         "Quelle\n(Kulturdaten)", "Reihen-\nabstand (cm)", "Abstand in\nder Reihe (cm)", "Saattiefe\n(cm)",
         "Saatmenge\n(g/m²)", "Hinweis\n(Anbaudaten)"]
 
 GRUPPE_FAMILIE = "Pflanzenfamilie"
 GRUPPE_ZEHRERTYP = "Zehrertyp"
+GRUPPE_HUMUS = "Humuswert"
 GRUPPE_KULTUR = "Kulturdaten"
 GRUPPE_ANBAU = "Anbaudaten"
 GRUPPEN = {
     GRUPPE_FAMILIE: [SP_FAMILIE],
     GRUPPE_ZEHRERTYP: [SP_ZEHRERTYP],
+    GRUPPE_HUMUS: [SP_HUMUS],
     GRUPPE_KULTUR: list(range(SP_BEZUG, SP_QUELLE + 1)),
     GRUPPE_ANBAU: list(range(SP_REIHE, SP_ANBAU_HINWEIS + 1)),
 }
 GRUPPEN_TOOLTIP = {
     GRUPPE_FAMILIE: "Pflanzenfamilie (für die Fruchtfolge-Regeln)",
     GRUPPE_ZEHRERTYP: "Stark-, Mittelstark-, Schwachzehrer oder Gründüngung",
+    GRUPPE_HUMUS: "Gramm Humus-Kohlenstoff je m² und Kultur. Negativ zehrt, positiv baut auf.\n"
+                  "Grundlage der Humus-Auswertung. Leer eingeben: Vorgabe nach dem Zehrertyp.",
     GRUPPE_KULTUR: "Bezug (Pflanzung/Saat), Anzucht, Tage bis Erntebeginn je Beetstart-Monat, Überwinterung.\n"
                    "Monatsspalte: Tage von Pflanzung bzw. Saat bis Erntebeginn (z. B. 60-70). Leer = kein Beetstart.\n"
                    "Überwinterung: Beetstart-Monate, deren Kultur ins Folgejahr reicht (z. B. 6,7,8).\n"
@@ -81,6 +86,7 @@ GRUPPEN_TOOLTIP = {
 STANDARD_SICHTBAR = {GRUPPE_FAMILIE, GRUPPE_ZEHRERTYP, GRUPPE_ANBAU}
 
 # Feldnamen, die der Controller mit dem Signal bekommt
+FELD_HUMUS = "humus:wert"
 FELD_BEZUG = "kultur:bezug"
 FELD_ANZUCHT = "kultur:anzucht"
 FELD_UEBERWINTERUNG = "kultur:ueberwinterung"
@@ -102,6 +108,8 @@ class PflanzenZeile:
     name: str
     familie: str = ""
     zehrertyp: str = ""
+    humus: str = ""
+    humus_vorgabe: bool = False  # kein eigener Wert, nach dem Zehrertyp geschätzt
     bezug: str = ""
     anzucht: str = ""
     monate: dict[int, str] = field(default_factory=dict)  # Monat -> "60-70"
@@ -116,6 +124,8 @@ class PflanzenZeile:
 
 
 def feld_der_spalte(spalte: int) -> str | None:
+    if spalte == SP_HUMUS:
+        return FELD_HUMUS
     if spalte == SP_BEZUG:
         return FELD_BEZUG
     if spalte == SP_ANZUCHT:
@@ -260,7 +270,7 @@ class PflanzenlisteView(QWidget):
         kopf = self.tabelle.horizontalHeader()
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         kopf.setMinimumSectionSize(40)
-        breiten = {SP_NAME: 140, SP_FAMILIE: 150, SP_ZEHRERTYP: 130, SP_BEZUG: 85, SP_ANZUCHT: 70,
+        breiten = {SP_NAME: 140, SP_FAMILIE: 150, SP_ZEHRERTYP: 130, SP_HUMUS: 70, SP_BEZUG: 85, SP_ANZUCHT: 70,
                    SP_UEBERWINTERUNG: 80, SP_ERNTE: 75, SP_ERNTE_BIS: 60, SP_QUELLE: 220, SP_REIHE: 100, SP_ABSTAND: 110, SP_TIEFE: 80,
                    SP_SAATMENGE: 90, SP_ANBAU_HINWEIS: 260}
         for spalte, breite in breiten.items():
@@ -364,6 +374,8 @@ class PflanzenlisteView(QWidget):
             self._setze(z, SP_NAME, daten.name, editierbar=False)
             self._setze(z, SP_FAMILIE, daten.familie, editierbar=False)
             self._setze(z, SP_ZEHRERTYP, daten.zehrertyp, editierbar=False)
+            self._setze(z, SP_HUMUS, daten.humus, "Geschätzt nach dem Zehrertyp" if daten.humus_vorgabe else
+                        "Gramm Humus-Kohlenstoff je m² und Kultur. Negativ zehrt, positiv baut auf.")
             bezug = self._setze(z, SP_BEZUG, daten.bezug, "Pflanzung oder Saat (Doppelklick: auswählen)")
             if not daten.hat_kulturdaten:
                 bezug.setBackground(QBrush(farbe(FARBE_OHNE_DATEN)))

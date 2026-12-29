@@ -25,6 +25,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 from models import anbaudaten as ad
+from models import humuswerte as hw
 from models import kulturdaten as kd
 from models import mischkultur as mk
 from models.datenablage import vorlage_pfad
@@ -71,7 +72,7 @@ def _aufzaehlung(namen: list[str]) -> str:
 # --- Pflanze <-> Werte ----------------------------------------------------------------------
 def _werte_lesen(verbindung: sqlite3.Connection) -> dict[str, tuple[str, Werte]]:
     """Pflanze (casefold) -> Name und alle Werte. Kultur- und Anbaudaten fehlen, wenn keine hinterlegt sind."""
-    kultur, anbau = kd.lade(verbindung), ad.lade(verbindung)
+    kultur, anbau, humus = kd.lade(verbindung), ad.lade(verbindung), hw.lade(verbindung)
     ergebnis = {}
     for name, familie, zehrertyp in verbindung.execute(
             "SELECT Pflanze, Pflanzenfamilie, Zehrertyp FROM gemuese ORDER BY rowid"):
@@ -88,6 +89,8 @@ def _werte_lesen(verbindung: sqlite3.Connection) -> dict[str, tuple[str, Werte]]
                 spanne = getattr(a, feld)
                 werte[f"anbau.{feld}"] = list(spanne) if spanne else None
             werte["anbau.hinweis"] = a.hinweis
+        if name.casefold() in humus:
+            werte["humus"] = humus[name.casefold()]
         ergebnis[name.casefold()] = (name, werte)
     return ergebnis
 
@@ -108,6 +111,7 @@ def _werte_schreiben(verbindung: sqlite3.Connection, name: str, werte: Werte, ne
             frozenset(m for m, (_von, _bis, winter) in monate.items() if winter),
             werte.get("kultur.hinweis", ""),
             kd.Ernte(*werte["kultur.ernte"]) if werte.get("kultur.ernte") else None))
+    hw.speichere(verbindung, name, werte.get("humus"))
     if "anbau.hinweis" in werte:
         spannen = {feld: werte.get(f"anbau.{feld}") for feld in ad.FELDER}
         ad.speichere(verbindung, ad.Anbaudaten(
@@ -140,8 +144,9 @@ def _ohne_basis(nutzer: Werte, vorlage: Werte) -> Werte:
     for gruppe in ("kultur.", "anbau."):
         if not any(f.startswith(gruppe) for f in nutzer):
             ergebnis.update({f: w for f, w in vorlage.items() if f.startswith(gruppe)})
-    if "kultur.ernte" in vorlage:  # gibt es erst seit 0.1.2
-        ergebnis.setdefault("kultur.ernte", vorlage["kultur.ernte"])
+    for feld in ("kultur.ernte", "humus"):  # gibt es erst seit 0.1.2 bzw. 0.1.4
+        if feld in vorlage:
+            ergebnis.setdefault(feld, vorlage[feld])
     return ergebnis
 
 

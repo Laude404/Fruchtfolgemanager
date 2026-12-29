@@ -62,6 +62,8 @@ class PlanZeile:
     beet: BeetStand
     breite: float = 0.0                  # Beetgröße für die Saisonplanung (m)
     laenge: float = 0.0
+    kompost: float = 0.0                 # Liter für das ganze Beet
+    kompost_je_m2: float = 0.0           # Liter je m² (Reiter „Auswertung“)
     groesse_eigen: bool = False          # in der Saisonplanung geändert (weicht von der Fruchtfolgetabelle ab)
     k: int = 0                           # Kultur-Nr. in der Zelle
     pflanze: str = ""                    # leer: Beet ohne Kultur in dieser Saison
@@ -153,6 +155,10 @@ def planen(stand: Tabellenstand, saison: int, daten: Pflanzendaten, planung: Pla
                 hauptzeile.hinweise[:0] = [f"Mit Mischfrucht {kultur.misch}", anordnung]
                 zeile.hinweise[:0] = [f"Mischfrucht zu {kultur.name}", anordnung]
                 zeilen.append(zeile)
+    for zeile in zeilen:
+        kompost = zeile.beet.kompost
+        zeile.kompost_je_m2 = kompost[saison] if saison < len(kompost) else 0.0
+        zeile.kompost = zeile.kompost_je_m2 * zeile.breite * zeile.laenge
     return zeilen
 
 

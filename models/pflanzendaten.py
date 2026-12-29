@@ -6,6 +6,7 @@ Tabellen:
 - zehrerzyklus:             Name der Aufbauart, Abfolge der Zehrertypen (JSON-Liste)
 - kulturdaten, kulturdauer, erntedauer: Kulturdauer, Beetstart-Monate und Erntedauer (siehe models/kulturdaten.py)
 - anbaudaten:               Abstände, Saattiefe, Saatmenge (siehe models/anbaudaten.py)
+- humus:                    Humuswert je Pflanze (siehe models/humuswerte.py)
 - mischkultur:              Mischfrüchte je Hauptfrucht, nur lesen (siehe models/mischkultur.py)
 """
 from __future__ import annotations
@@ -16,6 +17,7 @@ from contextlib import closing
 from dataclasses import dataclass
 
 from models import anbaudaten as ad
+from models import humuswerte as hw
 from models import kulturdaten as kd
 from models import mischkultur as mk
 from models.datenablage import vorlage_pfad
@@ -69,6 +71,7 @@ class Pflanzendaten:
             # Pflanze (casefold) -> Kulturdaten; fehlen die Tabellen, bleibt es leer
             self.kulturdaten: dict[str, kd.Kulturdaten] = kd.lade(verbindung)
             self.anbaudaten: dict[str, ad.Anbaudaten] = ad.lade(verbindung)
+            self.humus: dict[str, int] = hw.lade(verbindung)
             self.mischkulturen: dict[str, list[mk.Mischkultur]] = mk.lade(verbindung)
 
         self.pflanzen: list[Pflanze] = [Pflanze(*zeile) for zeile in zeilen]
@@ -121,6 +124,22 @@ class Pflanzendaten:
                 ad.speichere(verbindung, daten)
         self.anbaudaten[daten.pflanze.casefold()] = daten
 
+    @staticmethod
+    def humus_vorgabe(zehrertyp: str) -> int:
+        return hw.VORGABE.get(zehrertyp, 0)
+
+    def humuswert(self, pflanze: Pflanze) -> int:
+        """g Humus-C je m² und Kultur: negativ zehrt, positiv baut auf. Ohne Eintrag nach dem Zehrertyp."""
+        return self.humus.get(pflanze.name.casefold(), self.humus_vorgabe(pflanze.zehrertyp))
+
+    def speichere_humuswert(self, name: str, wert: int | None) -> None:
+        with closing(sqlite3.connect(self._pfad)) as verbindung:
+            with verbindung:
+                hw.speichere(verbindung, name, wert)
+        self.humus.pop(name.casefold(), None)
+        if wert is not None:
+            self.humus[name.casefold()] = wert
+
     def mischkulturen_von(self, name: str) -> list[mk.Mischkultur]:
         """Hinterlegte Mischfrüchte der Hauptfrucht (beste zuerst), leer wenn nichts hinterlegt ist."""
         return self.mischkulturen.get(name.strip().casefold(), [])
@@ -164,7 +183,9 @@ class Pflanzendaten:
                 verbindung.execute("DELETE FROM gemuese WHERE Pflanze = ?", (pflanze.name,))
                 kd.loesche(verbindung, pflanze.name)
                 ad.loesche(verbindung, pflanze.name)
+                hw.speichere(verbindung, pflanze.name, None)
         self.pflanzen.remove(pflanze)
         self.kulturdaten.pop(pflanze.name.casefold(), None)
         self.anbaudaten.pop(pflanze.name.casefold(), None)
+        self.humus.pop(pflanze.name.casefold(), None)
         del self._nach_name[pflanze.name.casefold()]

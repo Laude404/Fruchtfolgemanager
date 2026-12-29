@@ -1,5 +1,14 @@
 # Änderungen
 
+## 0.1.4 (Testversion)
+Die App wertet den Humus aus, in der einfachen und der komplexen Tabelle.
+
+- Unter jedem Beetnamen steht, ob die Fruchtfolge Humus verbraucht: „stark zehrend“, „zehrend“, „ausgeglichen“, „aufbauend“ oder „zu viel“ (ab 3 ausgefüllten Saisons). Ein Klick darauf öffnet die Auswertung
+- Neuer Reiter „Auswertung“: ein Balken je Saison, Kompost je Saison zum Eintragen (Liter je m²) und ein Rat in Worten. Den Kompost-Vorschlag trägt ein Knopf ein
+- Der Vorschlag gibt Kompost zuerst zu den Starkzehrern, dann zu den Mittelstarkzehrern, nie zu Schwachzehrern
+- Saisonplanung und PDF: neue Spalte „Kompost“ mit den Litern für das ganze Beet
+- Humuswert je Pflanze in der Pflanzenliste (Spalte „Humuswert“), Regeln und Quellen im Reiter „Regeln“
+
 ## 0.1.3 (Testversion)
 Die App erklärt ihre Regeln.
 

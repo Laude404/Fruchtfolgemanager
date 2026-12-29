@@ -9,6 +9,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QDialog, QMessageBox
 
 from models import anbaudaten as ad
+from models import humuswerte as hw
 from models import kulturdaten as kd
 from models.pflanzendaten import ZEHRERTYPEN, Pflanzendaten
 from Views.listen_view import (
@@ -86,6 +87,8 @@ class PflanzenlisteController:
 
     def _zeile(self, pflanze) -> PflanzenZeile:
         zeile = PflanzenZeile(pflanze.name, pflanze.pflanzenfamilie, pflanze.zehrertyp)
+        zeile.humus = str(self.daten.humuswert(pflanze))
+        zeile.humus_vorgabe = pflanze.name.casefold() not in self.daten.humus
         daten = self.daten.kulturdaten_von(pflanze.name)
         if daten is not None:
             zeile.bezug = daten.bezug
@@ -123,7 +126,9 @@ class PflanzenlisteController:
         """Eingabe in eine Zelle: prüfen und speichern, bei Fehler Hinweis und alter Wert."""
         gruppe, _, feld = feld.partition(":")
         try:
-            if gruppe == "kultur":
+            if gruppe == "humus":
+                self.daten.speichere_humuswert(pflanze, hw.wert_lesen(text))
+            elif gruppe == "kultur":
                 alt = self.daten.kulturdaten_von(pflanze) or kd.Kulturdaten(pflanze=pflanze)
                 self.daten.speichere_kulturdaten(neue_kulturdaten(alt, feld, text))
             else:

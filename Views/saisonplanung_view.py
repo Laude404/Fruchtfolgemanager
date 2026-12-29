@@ -34,24 +34,25 @@ from Views.theme import ABSTAND_MITTEL, farbe
 SP_BEET = 0
 SP_BREITE = 1
 SP_LAENGE = 2
-SP_PFLANZE = 3
-SP_BEZUG = 4
-SP_START = 5
-SP_REIHE = 6
-SP_ABSTAND = 7
-SP_TIEFE = 8
-SP_SAATMENGE = 9
-SP_MENGE = 10
-SP_JAN = 11
+SP_KOMPOST = 3
+SP_PFLANZE = 4
+SP_BEZUG = 5
+SP_START = 6
+SP_REIHE = 7
+SP_ABSTAND = 8
+SP_TIEFE = 9
+SP_SAATMENGE = 10
+SP_MENGE = 11
+SP_JAN = 12
 SP_HINWEIS = SP_JAN + 12
 
 ROHDATEN = (SP_REIHE, SP_ABSTAND, SP_TIEFE, SP_SAATMENGE)
-BEET_SPALTEN = (SP_BEET, SP_BREITE, SP_LAENGE)  # pro Beet zusammengefasst
+BEET_SPALTEN = (SP_BEET, SP_BREITE, SP_LAENGE, SP_KOMPOST)  # pro Beet zusammengefasst
 MONATSSPALTEN = tuple(range(SP_JAN, SP_JAN + 12))
 
-KOPF = ["Beet", "Breite\n(m)", "Länge\n(m)", "Pflanze", "Saat /\nPflanzung", "Beetstart", "Reihen-\nabstand (cm)", "Abstand in\nder Reihe (cm)",
+KOPF = ["Beet", "Breite\n(m)", "Länge\n(m)", "Kompost\n(Liter)", "Pflanze", "Saat /\nPflanzung", "Beetstart", "Reihen-\nabstand (cm)", "Abstand in\nder Reihe (cm)",
         "Saattiefe\n(cm)", "Saatmenge\n(g/m²)", "Menge pro Beet", *MONATE, "Hinweis"]
-BREITEN = {SP_BEET: 130, SP_BREITE: 65, SP_LAENGE: 65, SP_PFLANZE: 130, SP_BEZUG: 80, SP_START: 105, SP_REIHE: 100, SP_ABSTAND: 110,
+BREITEN = {SP_BEET: 130, SP_BREITE: 65, SP_LAENGE: 65, SP_KOMPOST: 75, SP_PFLANZE: 130, SP_BEZUG: 80, SP_START: 105, SP_REIHE: 100, SP_ABSTAND: 110,
            SP_TIEFE: 80, SP_SAATMENGE: 90, SP_MENGE: 130}
 BREITE_MONAT = 40
 

@@ -227,6 +227,16 @@ QLabel#farbe_beetstart { background-color: @beetstart; }
 QLabel#farbe_im_beet { background-color: @im_beet; }
 QLabel#farbe_ernte { background-color: @ernte; }
 QLabel#farbe_ernte_hell { background-color: @ernte_hell; }
+/* Reiter „Auswertung“: Bewertung des Humus und Balken im Diagramm */
+QLabel#farbe_fehler_flaeche { background-color: @fehler_flaeche; }
+QLabel#farbe_warn_flaeche { background-color: @warn_flaeche; }
+QLabel#farbe_primaer_flaeche { background-color: @primaer_flaeche; }
+QLabel#farbe_zweit_flaeche { background-color: @zweit_flaeche; }
+QLabel#farbe_warnung { background-color: @warnung; }
+QLabel#farbe_primaer { background-color: @primaer; }
+QLabel#farbe_zweit { background-color: @zweit; }
+QDoubleSpinBox#kompost_feld { margin: 0px; }
+QDoubleSpinBox#kompost_feld[warnung="true"] { background-color: @warn_flaeche; border-color: @warnung; }
 QLabel#farbe_waehlbar { background-color: @zweit_leise; border: 1px solid @g2; }
 QLabel#farbe_gewaehlt { background-color: @zweit_flaeche; }
 QLabel#farbe_fehlt { background-color: @warn_flaeche; }

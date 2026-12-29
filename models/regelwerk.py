@@ -8,11 +8,13 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
+from models import humus as hu
 from models import komplexe_regeln as kr
 from models.pflanzendaten import KREUZBLUETLER, STARKZEHRER, Pflanze, Pflanzendaten
 
 EINFACH = "Einfache Tabelle"
 KOMPLEX = "Mehrere Kulturen pro Saison"
+HUMUS = "Humus und Kompost"
 
 # Wie sicher ist eine Regel?
 FACHREGEL = "Fachregel"
@@ -44,12 +46,19 @@ BZL = Quelle("BZL", "Bundesinformationszentrum Landwirtschaft: Gründüngung im 
              "gruenduengung-im-garten-boden-schuetzen-und-verbessern")
 BIO_AUSTRIA = Quelle("BIO AUSTRIA", "BIO AUSTRIA: Gründüngungen im Gemüsebau",
                      "https://www.bio-austria.at/a/bauern/gruendungen-im-gemuesebau/")
+LFL = Quelle("LfL Bayern", "Bayerische Landesanstalt für Landwirtschaft: Humusbilanz-Methode",
+             "https://www.lfl.bayern.de/mam/cms07/iab/dateien/humusbilanz_beratung_bleistift-version_nov_2014_2.pdf")
+DLR = Quelle("DLR Westerwald-Osteifel", "DLR Westerwald-Osteifel: Humusbilanzierung",
+             "https://www.dlr.rlp.de/Internet/global/themen.nsf/709b576c2b654400c1257074003f39ca/"
+             "0578c0312a51a798c125703e00414a57/$FILE/Humusbilanz.pdf")
+LWG = Quelle("Bayerische Gartenakademie", "Bayerische Gartenakademie (LWG): Kompostverwendung im Garten",
+             "https://www.lwg.bayern.de/mam/cms06/gartenakademie/dateien/1204_info_bf.pdf")
 
 
 @dataclass(frozen=True)
 class Regel:
     schluessel: str
-    gruppe: str           # EINFACH oder KOMPLEX
+    gruppe: str           # EINFACH, KOMPLEX oder HUMUS
     titel: str
     wert: str
     warum: str
@@ -173,4 +182,37 @@ def regeln(daten: Pflanzendaten) -> list[Regel]:
               "Ohne Kulturdaten weiß die App nicht, wie lange die Pflanze steht. Du kannst sie in der Pflanzenliste "
               "ergänzen (Spalten „Kulturdaten“).", RECHENREGEL, (), pflanzen=auswahl(
                   lambda p: (d := daten.kulturdaten_von(p.name)) is None or not d.dauer)),
+        # --- Humus ---
+        Regel("humus_bilanz", HUMUS, "Humus-Bilanz", "Ziel: 0 bis +30 g je m² und Jahr",
+              "Jede Kultur verbraucht Humus, Gründüngung und Kompost bauen ihn auf. Die App zählt alles zusammen und "
+              "teilt durch die Zahl der Jahre. Bewertet wird immer die ganze Folge, nie ein einzelnes Jahr. Die Werte "
+              "stammen aus dem Feldanbau und sind Richtwerte, keine Messung.",
+              FACHREGEL, (LFL,), "alle Beete"),
+        Regel("humus_stark", HUMUS, "Zehrt viel Humus", "rund −124 g je m²",
+              "Diese Kulturen lassen den Boden lange offen, werden oft gehackt oder hinterlassen wenig Reste.",
+              FACHREGEL, (LFL,), pflanzen=auswahl(lambda p: daten.humuswert(p) <= -115)),
+        Regel("humus_mittel", HUMUS, "Zehrt mittel Humus", "rund −104 g je m²",
+              "Wie viel Humus eine Kultur verbraucht, ist etwas anderes als ihr Zehrertyp: Der sagt, wie viel "
+              "Nährstoffe sie braucht.", FACHREGEL, (LFL,),
+              pflanzen=auswahl(lambda p: -115 < daten.humuswert(p) <= -80)),
+        Regel("humus_wenig", HUMUS, "Zehrt wenig Humus", "rund −52 g je m²",
+              "Auch Schwachzehrer wie Bohnen verbrauchen etwas Humus. Kein Gemüse baut ihn auf.",
+              FACHREGEL, (LFL,), pflanzen=auswahl(lambda p: -80 < daten.humuswert(p) < 0)),
+        Regel("humus_gruen", HUMUS, "Gründüngung baut auf", "+10 g (Roggen) bis +34 g je m²",
+              "Gilt für einen dichten, eingearbeiteten Bestand. Gründüngung gleicht nur einen kleinen Teil aus, schützt "
+              "aber den Boden und hält Nährstoffe über den Winter fest. Lupine und Tagetes sind geschätzt.",
+              FACHREGEL, (LFL,), pflanzen=auswahl(lambda p: daten.humuswert(p) > 0)),
+        Regel("humus_weitere", HUMUS, "Weitere Kulturen im Jahr", "zählen halb",
+              "Die stärkste Kultur im Jahr zählt voll. Weitere stehen kürzer, der Boden wird aber erneut bearbeitet. "
+              "Fachquellen rechnen unterschiedlich, die Hälfte liegt dazwischen.", FAUSTREGEL, (LFL,),
+              "zweite und dritte Kultur einer Saison"),
+        Regel("kompost_menge", HUMUS, "Kompostmenge",
+              f"bis {hu.MAX_LITER_STARK:.0f} Liter je m², im Schnitt höchstens {hu.MAX_LITER_SCHNITT:.0f} pro Jahr",
+              f"1 Liter Fertigkompost bringt rund {hu.GRAMM_JE_LITER} g Humus. Zu viel Kompost reichert Phosphat an. Viele "
+              "Gartenböden haben davon schon genug, deshalb alle paar Jahre eine Bodenprobe machen.",
+              FACHREGEL, (LWG, DLR), "alle Beete"),
+        Regel("kompost_wohin", HUMUS, "Kompost zu welcher Kultur?", "erst Stark-, dann Mittelstarkzehrer",
+              "Starkzehrer nutzen die Nährstoffe aus dem Kompost am besten. Nur wenn das nicht reicht, bekommen auch "
+              "Mittelstarkzehrer etwas. Schwachzehrer brauchen keinen.", FAUSTREGEL, (LWG,),
+              "Stark- und Mittelstarkzehrer"),
     ]

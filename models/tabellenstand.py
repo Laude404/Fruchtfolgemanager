@@ -23,6 +23,7 @@ class BeetStand:
     zellen: list[str]  # Text jeder Saison-Zelle, wie in der Tabelle
     breite: float = STANDARD_BREITE  # m, gilt für alle Saisons des Beets
     laenge: float = STANDARD_LAENGE  # m, die Reihen laufen längs
+    kompost: list[float] = field(default_factory=list)  # Liter je m² und Saison (leer: keiner)
 
 
 @dataclass

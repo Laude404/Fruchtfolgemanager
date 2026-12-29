@@ -52,7 +52,8 @@ def _stand_als_dict(stand: Tabellenstand) -> dict:
         "komplex": stand.komplex,
         "mischfrucht": stand.mischfrucht,
         "beete": [{"name": b.name, "aufbauart": b.aufbauart, "zellen": list(b.zellen),
-                   "breite": b.breite, "laenge": b.laenge} for b in stand.beete],
+                   "breite": b.breite, "laenge": b.laenge,
+                   **({"kompost": list(b.kompost)} if any(b.kompost) else {})} for b in stand.beete],
     }
 
 
@@ -97,7 +98,8 @@ def _stand_aus_dict(d: dict) -> Tabellenstand:
         zellen = [str(z) for z in b["zellen"]]
         stand.beete.append(BeetStand(str(b["name"]), str(b["aufbauart"]),
                                      (zellen + [""] * stand.saisons)[:stand.saisons],
-                                     float(b["breite"]), float(b["laenge"])))
+                                     float(b["breite"]), float(b["laenge"]),
+                                     [max(0.0, float(x)) for x in b.get("kompost", [])][:stand.saisons]))
     return stand
 
 

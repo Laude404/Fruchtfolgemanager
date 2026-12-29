@@ -30,6 +30,7 @@ from Views.saisonplanung_view import (
     SP_BEZUG,
     SP_HINWEIS,
     SP_JAN,
+    SP_KOMPOST,
     SP_LAENGE,
     SP_MENGE,
     SP_PFLANZE,
@@ -150,6 +151,13 @@ class SaisonplanungController:
                                     "bleibt unverändert.\nGleicher Wert wie in der Fruchtfolgetabelle: Vorbelegung gilt wieder.",
                                     FARBE_GEWAEHLT if z.groesse_eigen else FARBE_WAEHLBAR,
                                     editor=("zahl", 0.1, 100.0, wert, 2, 0.1))
+        if z.kompost:
+            groesse[SP_KOMPOST] = Zelle(ad.zahl_text(round(z.kompost, 1)),
+                                        f"{ad.zahl_text(z.kompost_je_m2)} Liter je m² × {ad.zahl_text(z.breite)} × "
+                                        f"{ad.zahl_text(z.laenge)} m.\nVor der Pflanzung flach einarbeiten.\n"
+                                        "Eintragen im Reiter „Auswertung“.")
+        else:
+            groesse[SP_KOMPOST] = Zelle("–", "Kein Kompost geplant (Reiter „Auswertung“)")
         if not z.ist_kultur:
             return Zeile({SP_BEET: beet, **groesse, SP_PFLANZE: Zelle("–", farbe=FARBE_LEER),
                           SP_HINWEIS: Zelle(z.leer_text, farbe=FARBE_LEER)}, beet=z.beet_index)
@@ -208,7 +216,7 @@ class SaisonplanungController:
     # --- PDF --------------------------------------------------------------------------
     def _pdf_spalten_vorbelegt(self, einstellungen: QSettings) -> set[int]:
         """Zuletzt im PDF gewählte Spalten. Beim ersten Mal die Spalten, die in der App sichtbar sind."""
-        gemerkt = einstellungen.value("pdf/saisonplanung_spalten", "", type=str)
+        gemerkt = einstellungen.value("pdf/saisonplanung_spalten_2", "", type=str)
         if gemerkt:
             try:
                 return {int(s) for s in gemerkt.split(",")}
@@ -244,7 +252,7 @@ class SaisonplanungController:
         if dialog.exec() != QDialog.DialogCode.Accepted:
             return
         spalten = dialog.spalten()
-        einstellungen.setValue("pdf/saisonplanung_spalten", ",".join(str(s) for s in spalten))
+        einstellungen.setValue("pdf/saisonplanung_spalten_2", ",".join(str(s) for s in spalten))
         blatt, saison = dialog.blatt_box.currentIndex(), max(0, dialog.saison_box.currentIndex())
         stand = self.bc.stand_von(blatt, bearbeitung_beenden=False)
         name, saison_text = self.bc.namen[blatt], self.saison_titel(stand, saison)

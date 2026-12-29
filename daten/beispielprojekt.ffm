@@ -23,7 +23,15 @@
               "Feldsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0
+            ]
           },
           {
             "name": "Beet 1.1",
@@ -37,7 +45,15 @@
               "Rotkohl"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 1.2",
@@ -51,7 +67,15 @@
               "Karotte"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5
+            ]
           },
           {
             "name": "Beet 1.3",
@@ -65,7 +89,15 @@
               "Erbse"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0
+            ]
           },
           {
             "name": "Beet 1.4",
@@ -79,7 +111,15 @@
               "Zucchini"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 1.5",
@@ -93,7 +133,15 @@
               "Rote Bete"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5
+            ]
           },
           {
             "name": "Beet 2",
@@ -107,7 +155,15 @@
               "Bohne"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              0.0,
+              0.0,
+              6.0,
+              0.0,
+              0.0
+            ]
           },
           {
             "name": "Beet 2.1",
@@ -121,7 +177,15 @@
               "Tomate"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              0.0,
+              6.0,
+              0.0,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 2.2",
@@ -135,7 +199,15 @@
               "Kopfsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              0.0,
+              0.0,
+              6.0,
+              0.0
+            ]
           }
         ]
       },
@@ -384,7 +456,15 @@
               "Feldsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0
+            ]
           },
           {
             "name": "Beet 1.1",
@@ -398,7 +478,15 @@
               "Rotkohl & Kopfsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 1.2",
@@ -412,7 +500,15 @@
               "Karotte & Steckzwiebel"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5
+            ]
           },
           {
             "name": "Beet 1.3",
@@ -426,7 +522,15 @@
               "Erbse"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0
+            ]
           },
           {
             "name": "Beet 1.4",
@@ -440,7 +544,15 @@
               "Zucchini & Kopfsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              1.0,
+              0.0,
+              6.0,
+              0.5,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 1.5",
@@ -454,7 +566,15 @@
               "Rote Bete & Steckzwiebel"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              1.0,
+              0.0,
+              6.0,
+              0.5
+            ]
           },
           {
             "name": "Beet 2",
@@ -468,7 +588,15 @@
               "Bohne"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              0.0,
+              0.0,
+              6.0,
+              0.0,
+              0.0
+            ]
           },
           {
             "name": "Beet 2.1",
@@ -482,7 +610,15 @@
               "Tomate & Lauchzwiebel"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              0.0,
+              6.0,
+              0.0,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 2.2",
@@ -496,7 +632,15 @@
               "Kopfsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              0.0,
+              0.0,
+              6.0,
+              0.0
+            ]
           }
         ]
       },
@@ -743,7 +887,13 @@
               "Phacelia"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              6.0,
+              1.0,
+              0.0,
+              0.0
+            ]
           },
           {
             "name": "Beet 1.1",
@@ -755,7 +905,13 @@
               "Rotkohl"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              1.0,
+              0.0,
+              0.0,
+              6.0
+            ]
           },
           {
             "name": "Beet 1.2",
@@ -767,7 +923,13 @@
               "Karotte"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              0.0,
+              6.0,
+              1.0
+            ]
           },
           {
             "name": "Beet 1.3",
@@ -779,7 +941,13 @@
               "Feldsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              6.0,
+              1.0,
+              0.0
+            ]
           },
           {
             "name": "Beet 2",
@@ -791,7 +959,13 @@
               "Phacelia"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              5.5,
+              0.0,
+              0.0,
+              0.0
+            ]
           },
           {
             "name": "Beet 2.1",
@@ -803,7 +977,13 @@
               "Tomate"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              0.0,
+              0.0,
+              5.5
+            ]
           },
           {
             "name": "Beet 2.2",
@@ -815,7 +995,13 @@
               "Kopfsalat"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              0.0,
+              5.5,
+              0.0
+            ]
           },
           {
             "name": "Beet 2.3",
@@ -827,7 +1013,13 @@
               "Bohne"
             ],
             "breite": 1.2,
-            "laenge": 4.0
+            "laenge": 4.0,
+            "kompost": [
+              0.0,
+              5.5,
+              0.0,
+              0.0
+            ]
           }
         ]
       },

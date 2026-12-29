@@ -14,6 +14,7 @@ from PyQt6.QtWidgets import (
 
 from Controller.arbeitstabelle_controller import ArbeitstabelleController
 from Controller.aussaat_controller import AussaatController
+from Controller.auswertung_controller import AuswertungController
 from Controller.blaetter_controller import BlaetterController
 from Controller.daten_controller import DatenController
 from Controller.hilfe_controller import HilfeController
@@ -66,6 +67,8 @@ class Hauptfenster(QMainWindow):
                                                                   self.saisonplanung_controller, self)
         self.regeln_controller = RegelnController(daten)
         self.tabelle_controller.view.regel_gewuenscht.connect(self._regel_zeigen)
+        self.auswertung_controller = AuswertungController(self.tabelle_controller, self.blaetter_controller)
+        self.tabelle_controller.view.humus_gewuenscht.connect(self._humus_zeigen)
         self.daten_controller = DatenController(
             daten, db_pfad, nutzermodus, self, self.pflanzenliste_controller, self.tabelle_controller
         )
@@ -97,11 +100,16 @@ class Hauptfenster(QMainWindow):
 
         regeln = self._mit_seitenkarte(Karte(self.regeln_controller.view), self.regeln_controller.view.filter, "Suche")
 
+        auswertung = self._mit_seitenkarte(self.auswertung_controller.view, self.auswertung_controller.view.erklaerung,
+                                           "Bewertung")
+
         tabs = QTabWidget()
         tabs.setDocumentMode(True)
         tabs.tabBar().setDrawBase(False)  # die Linie zieht die Menüleiste über die ganze Breite (style.qss)
         tabs.addTab(_seite(fruchtfolge), "Fruchtfolgetabelle")
         tabs.addTab(_seite(saisonplanung), "Saisonplanung")
+        self._seite_auswertung = _seite(auswertung)
+        tabs.addTab(self._seite_auswertung, "Auswertung")
         tabs.addTab(_seite(pflanzenliste), "Pflanzenliste")
         self._seite_regeln = _seite(regeln)
         tabs.addTab(self._seite_regeln, "Regeln")
@@ -110,7 +118,8 @@ class Hauptfenster(QMainWindow):
         tabs.currentChanged.connect(
             lambda i: (self.saisonplanung_controller.aktualisieren(), self._planung_hoehen_setzen())
             if tabs.widget(i) is self._seite_saisonplanung
-            else self.regeln_controller.aktualisieren() if tabs.widget(i) is self._seite_regeln else None)
+            else self.regeln_controller.aktualisieren() if tabs.widget(i) is self._seite_regeln
+            else self.auswertung_controller.aktualisieren() if tabs.widget(i) is self._seite_auswertung else None)
         self.tabs = tabs
 
         # Pflanzen-ToDo als Seitenpanel neben der Tabelle (verschiebbar, über "Ansicht" ein- und ausblendbar)
@@ -298,6 +307,11 @@ class Hauptfenster(QMainWindow):
             if splitter.sizes()[1] == 0:  # Card ganz zugeklappt
                 splitter.setSizes([sum(splitter.sizes()) - BREITE_EINSTELLUNGEN, BREITE_EINSTELLUNGEN])
 
+    def _humus_zeigen(self, zeile: int) -> None:
+        """Humus-Bewertung in der Fruchtfolgetabelle angeklickt: das Beet in der Auswertung zeigen."""
+        self.tabs.setCurrentWidget(self._seite_auswertung)
+        self.auswertung_controller.beet_zeigen(zeile)
+
     def _regel_zeigen(self, schluessel: str) -> None:
         """„Warum?“ in der Fruchtfolgetabelle: Reiter „Regeln“ öffnen und die Regel hervorheben."""
         self.tabs.setCurrentWidget(self._seite_regeln)
@@ -313,6 +327,7 @@ class Hauptfenster(QMainWindow):
         self.aussaat_controller.aktualisieren()
         self.pflanzenliste_controller.aktualisieren()
         self.regeln_controller.aktualisieren()
+        self.auswertung_controller.aktualisieren()
         self.todo_controller.aktualisieren()
         if self.tabs.currentWidget() is self._seite_saisonplanung:
             self.saisonplanung_controller.aktualisieren()

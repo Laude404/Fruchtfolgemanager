@@ -5,6 +5,7 @@ from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QMessageBox
 
 from models.fruchtfolge_regeln import GRUNDAUFBAU, KUERZEL, Fruchtfolgeregeln, Grund
+from models.humus import Bilanz, Humusrechner
 from models.komplexe_regeln import KomplexeRegeln, Saisons
 from models.mischfrucht_regeln import MischfruchtRegeln, beschreibung
 from models.kulturfolge import Kultur, alle_namen, erste_kultur_ersetzen, erster_name, zelle_lesen, zelle_schreiben
@@ -20,6 +21,7 @@ from models.zyklus_operationen import (
 )
 from Views.fruchtfolgetabelle_view import SPALTE_BEET, START_SPALTE, FruchtfolgeTabelleView
 
+KOMPOST_TRENNER = "\x1f"  # hängt den Kompost einer Saison an ihren Text, damit beide zusammen wandern
 FUELLUNG = GRUENDUENGUNG  # Text einer aufgefüllten Zelle (keine bestimmte Pflanze)
 
 
@@ -29,6 +31,7 @@ class FruchtfolgeTabellenController:
         self.fenster = fenster
         self.regeln = Fruchtfolgeregeln(daten)
         self.komplexe_regeln = KomplexeRegeln(daten)
+        self.humus = Humusrechner(daten, self.komplexe_regeln)
         self.mischfrucht_regeln = MischfruchtRegeln(daten)
         self.view = FruchtfolgeTabelleView(
             aufbauarten=dict(daten.aufbauarten),
@@ -142,6 +145,22 @@ class FruchtfolgeTabellenController:
 
     def zeile_pruefen(self, zeile: int) -> None:
         """Prüft die ganze Zeile nach ihrer Aufbauart und markiert nicht empfohlene Glieder."""
+        self._gruende_markieren(zeile)
+        bilanz = self.humusbilanz(zeile)
+        self.view.setze_humus(zeile, (bilanz.stufe.name, bilanz.stufe.farbe) if bilanz.aussagekraeftig else None)
+
+    # --- Humus -----------------------------------------------------------------
+    def humusbilanz(self, zeile: int) -> Bilanz:
+        return self.humus.bilanz(self.saisons(zeile), self.view.kompost(zeile))
+
+    def kompost_setzen(self, zeile: int, liter: list[float]) -> None:
+        """Kompost eines Beets in Litern je m², eine Zahl je Saison ab der ersten."""
+        for s, menge in enumerate(liter[:self.view.saisonanzahl()]):
+            self.view.setze_kompost(zeile, START_SPALTE + s, menge)
+        self.zeile_pruefen(zeile)
+
+    # --- Prüfung -----------------------------------------------------------------
+    def _gruende_markieren(self, zeile: int) -> None:
         if self.view.ist_komplex():
             self._zeile_pruefen_komplex(zeile)
             return
@@ -311,9 +330,16 @@ class FruchtfolgeTabellenController:
         QMessageBox.information(self.fenster, "Kein Beet markiert", "Bitte zuerst mindestens ein Beet markieren.")
         return True
 
+    def _texte_mit_kompost(self, zeile: int) -> list[str]:
+        """Texte der Zeile, der Kompost hängt hinten dran. So wandert er beim Verschieben und Kopieren mit."""
+        return [f"{text}{KOMPOST_TRENNER}{liter}" if text.strip() and liter else text
+                for text, liter in zip(self.view.zeile_texte(zeile), self.view.kompost(zeile))]
+
     def _zeile_setzen(self, zeile: int, texte: list[str]) -> None:
-        for index, text in enumerate(texte):
+        for index, eintrag in enumerate(texte):
+            text, _, liter = eintrag.partition(KOMPOST_TRENNER)
             self.view.setze_text(zeile, START_SPALTE + index, text)
+            self.view.setze_kompost(zeile, START_SPALTE + index, float(liter or 0))
         self.zeile_pruefen(zeile)
 
     def versetzt_anlegen(self, zeilen: list[int]) -> None:
@@ -337,7 +363,7 @@ class FruchtfolgeTabellenController:
             return
         # Von unten nach oben, damit die Zeilennummern der noch offenen Beete gültig bleiben.
         for zeile in sorted(zeilen, reverse=True):
-            texte = self.view.zeile_texte(zeile)
+            texte = self._texte_mit_kompost(zeile)
             aufbauart = self.view.aufbauart_der_zeile(zeile)
             groesse = self.view.beetgroesse(zeile)  # versetzte Beete gleich groß wie das Original
             neue = versetzte_zeilen(texte, self._zyklus_laenge(zeile))
@@ -355,7 +381,7 @@ class FruchtfolgeTabellenController:
             return
         self._meldung = ""
         for zeile in zeilen:
-            self._zeile_setzen(zeile, verschieben(self.view.zeile_texte(zeile), richtung))
+            self._zeile_setzen(zeile, verschieben(self._texte_mit_kompost(zeile), richtung))
         self.saisons_pruefen()
 
     def zyklus_kopieren(self, zeilen: list[int]) -> None:
@@ -369,7 +395,7 @@ class FruchtfolgeTabellenController:
         neue_zeilen = {}
         unvollstaendig = []
         for zeile in zeilen:
-            texte = self.view.zeile_texte(zeile)
+            texte = self._texte_mit_kompost(zeile)
             if ausgefuellte_laenge(texte) == 0:
                 continue
             neu, vollstaendig = zyklus_anhaengen(texte, self._zyklus_laenge(zeile))

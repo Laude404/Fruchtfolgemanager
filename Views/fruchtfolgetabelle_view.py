@@ -6,7 +6,7 @@ from typing import Callable
 
 from PyQt6 import sip
 from PyQt6.QtCore import QEvent, QLocale, QPersistentModelIndex, QPoint, QRect, Qt, QTimer, pyqtSignal
-from PyQt6.QtGui import QBrush, QColor, QPainter, QPen
+from PyQt6.QtGui import QBrush, QColor, QFont, QFontInfo, QFontMetrics, QPainter, QPen
 from PyQt6.QtWidgets import (
     QAbstractItemView,
     QApplication,
@@ -63,6 +63,8 @@ ROLLE_AUFBAUART = Qt.ItemDataRole.UserRole       # voller Name der Aufbauart (Au
 ROLLE_LETZTER_WERT = Qt.ItemDataRole.UserRole + 1  # zuletzt angenommener Text (Pflanzenzellen)
 ROLLE_BREITE = Qt.ItemDataRole.UserRole + 2        # Beetbreite in m (Beet-Spalte)
 ROLLE_LAENGE = Qt.ItemDataRole.UserRole + 3        # Beetlänge in m (Beet-Spalte)
+ROLLE_KOMPOST = Qt.ItemDataRole.UserRole + 6       # Kompost in Liter je m² (Saison-Zellen)
+ROLLE_HUMUS = Qt.ItemDataRole.UserRole + 7         # Humus-Bewertung des Beets: (Wort, Farbname) (Beet-Spalte)
 ROLLE_WARNUNG = Qt.ItemDataRole.UserRole + 5       # Zelle hat Warnungen: rotes Ausrufezeichen
 ROLLE_UEBERHANG = Qt.ItemDataRole.UserRole + 4     # Kulturen aus Nachbarsaisons: (oben, unten), nur Anzeige
 
@@ -78,6 +80,21 @@ def zeichen_rechteck(zelle: QRect) -> QRect:
     """Platz des Ausrufezeichens: oben rechts in der Zelle."""
     return QRect(zelle.right() - ZEICHEN_RAND - ZEICHEN_GROESSE, zelle.top() + ZEICHEN_RAND + 1,
                  ZEICHEN_GROESSE, ZEICHEN_GROESSE)
+
+
+def humus_schrift(schrift: QFont) -> QFont:
+    klein = QFont(schrift)
+    klein.setPixelSize(max(9, QFontInfo(schrift).pixelSize() - 2))
+    return klein
+
+
+def humus_rechteck(zelle: QRect, schrift: QFont, wort: str) -> QRect:
+    """Platz der Humus-Bewertung: unten links in der Beet-Zelle, unter dem Namen."""
+    metrik = QFontMetrics(humus_schrift(schrift))
+    hoehe = metrik.height()
+    oben = zelle.top() + max(zelle.height() // 2, zelle.height() - hoehe - 3) if zelle.height() <= ZEILENHOEHE + 4 \
+        else zelle.center().y() + 2
+    return QRect(zelle.left() + 4, oben, metrik.horizontalAdvance(wort) + 12, hoehe)
 
 
 class ZellenDelegate(HoverDelegate):
@@ -131,6 +148,8 @@ class ZellenDelegate(HoverDelegate):
             option.features |= option.ViewItemFeature.WrapText
         if self._kaesten(index):
             option.text = ""  # Text zeichnet paint() in eigenen Kästen
+        if index.column() == SPALTE_BEET and index.data(ROLLE_HUMUS):
+            option.text = ""  # Name und Bewertung zeichnet paint()
         if self._ist_hervorgehoben(index):
             option.backgroundBrush = QBrush(farbe("markierung"))  # ersetzt die Zellfarbe, der Text bleibt lesbar
 
@@ -146,9 +165,30 @@ class ZellenDelegate(HoverDelegate):
             painter.setPen(QPen(farbe("markierung_rand"), 2))
             painter.drawRect(option.rect.adjusted(1, 1, -1, -1))
             painter.restore()
+        if index.column() == SPALTE_BEET and index.data(ROLLE_HUMUS):
+            self._humus_zeichnen(painter, option, index.data() or "", index.data(ROLLE_HUMUS))
         if index.data(ROLLE_WARNUNG):
             self._zeichen_malen(painter, zeichen_rechteck(option.rect))
         self.linien_zeichnen(painter, option.rect)
+
+    @staticmethod
+    def _humus_zeichnen(painter, option, name: str, bewertung: tuple[str, str]) -> None:
+        wort, farbname = bewertung
+        feld = humus_rechteck(option.rect, option.font, wort)
+        painter.save()
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        painter.setPen(farbe("g4"))
+        platz = QRect(option.rect.left() + 4, option.rect.top(), option.rect.width() - 8, feld.top() - option.rect.top())
+        ausrichtung = Qt.AlignmentFlag.AlignVCenter if platz.height() < 24 else Qt.AlignmentFlag.AlignBottom
+        painter.drawText(platz, int(Qt.AlignmentFlag.AlignLeft | ausrichtung),
+                         option.fontMetrics.elidedText(name, Qt.TextElideMode.ElideRight, platz.width()))
+        painter.setPen(Qt.PenStyle.NoPen)
+        painter.setBrush(farbe(farbname))
+        painter.drawRoundedRect(feld, 4, 4)
+        painter.setPen(farbe("g4"))
+        painter.setFont(humus_schrift(option.font))
+        painter.drawText(feld, int(Qt.AlignmentFlag.AlignCenter), wort)
+        painter.restore()
 
     @staticmethod
     def _zeichen_malen(painter, rechteck: QRect) -> None:
@@ -335,6 +375,7 @@ class FruchtfolgeTabelle(QTableWidget):
     Sie ist nur so hoch wie ihre Zeilen, damit „+ Beet“ direkt darunter steht. Reicht der Platz nicht,
     wird sie kleiner und scrollt."""
     entf_gedrueckt = pyqtSignal()
+    humus_geklickt = pyqtSignal(int)                 # Humus-Bewertung in der Beet-Spalte: Zeile
     zeichen_geklickt = pyqtSignal(int, int, QPoint)  # Ausrufezeichen: Zeile, Spalte, Stelle für die Liste (global)
 
     def __init__(self, *args):
@@ -380,9 +421,18 @@ class FruchtfolgeTabelle(QTableWidget):
             return index
         return None
 
+    def _humus_bei(self, stelle: QPoint):
+        """Beet-Zelle, deren Humus-Bewertung an dieser Stelle liegt, sonst None."""
+        index = self.indexAt(stelle)
+        if index.isValid() and index.column() == SPALTE_BEET and index.data(ROLLE_HUMUS):
+            if humus_rechteck(self.visualRect(index), self.font(), index.data(ROLLE_HUMUS)[0]).contains(stelle):
+                return index
+        return None
+
     def mouseMoveEvent(self, event):
         super().mouseMoveEvent(event)
-        if self._zeichen_bei(event.position().toPoint()) is not None:
+        stelle = event.position().toPoint()
+        if self._zeichen_bei(stelle) is not None or self._humus_bei(stelle) is not None:
             self.viewport().setCursor(Qt.CursorShape.PointingHandCursor)
         else:
             self.viewport().unsetCursor()
@@ -393,11 +443,16 @@ class FruchtfolgeTabelle(QTableWidget):
             stelle = zeichen_rechteck(self.visualRect(index)).bottomLeft()
             self.zeichen_geklickt.emit(index.row(), index.column(), self.viewport().mapToGlobal(stelle))
             return  # nur die Liste öffnen, die Zelle weder markieren noch bearbeiten
+        index = self._humus_bei(event.position().toPoint())
+        if index is not None and event.button() == Qt.MouseButton.LeftButton:
+            self.humus_geklickt.emit(index.row())
+            return
         self._haengenden_zustand_loesen()
         super().mousePressEvent(event)
 
     def mouseDoubleClickEvent(self, event):
-        if self._zeichen_bei(event.position().toPoint()) is not None:
+        stelle = event.position().toPoint()
+        if self._zeichen_bei(stelle) is not None or self._humus_bei(stelle) is not None:
             return
         self._haengenden_zustand_loesen()
         super().mouseDoubleClickEvent(event)
@@ -431,6 +486,7 @@ class FruchtfolgeTabelleView(QWidget):
     kultur_monat = pyqtSignal(int, int, int, int)    # Zellen-Editor: Zeile, Spalte, Kultur-Nr., Monat
     kultur_entfernen = pyqtSignal(int, int)          # Zellen-Editor: letzte Kultur der Zelle entfernen
     misch_hauptfrucht = pyqtSignal(int, int, str)    # Mischfrucht-Editor: Zeile, Spalte, Hauptfrucht
+    humus_gewuenscht = pyqtSignal(int)               # Humus-Bewertung angeklickt: Zeile
     regel_gewuenscht = pyqtSignal(str)               # „Warum?“ im Zellen-Editor oder Kontextmenü: Schlüssel der Regel
     misch_mischfrucht = pyqtSignal(int, int, str)    # Mischfrucht-Editor: Zeile, Spalte, Mischfrucht (leer = ohne)
 
@@ -598,6 +654,7 @@ class FruchtfolgeTabelleView(QWidget):
         self.btn_fuellen.clicked.connect(self.fuellen_gewuenscht)
         self.tabelle.entf_gedrueckt.connect(self._entf)
         self.tabelle.zeichen_geklickt.connect(self._warnungen_zeigen)
+        self.tabelle.humus_geklickt.connect(self.humus_gewuenscht)
         self.komplex_box.toggled.connect(self._komplex_umschalten)
         self.mischfrucht_box.toggled.connect(self._mischfrucht_umschalten)
         self.tabelle.currentCellChanged.connect(lambda z, s, _z, _s: self._andere_zelle(z, s))
@@ -1096,7 +1153,7 @@ class FruchtfolgeTabelleView(QWidget):
             komplex=self.ist_komplex(),
             mischfrucht=self.mischfrucht_box.isChecked(),
             beete=[BeetStand(self.text(z, SPALTE_BEET), self.aufbauart_der_zeile(z), self.zeile_texte(z),
-                             *self.beetgroesse(z))
+                             *self.beetgroesse(z), self.kompost(z))
                    for z in range(self.zeilenanzahl())],
         )
 
@@ -1119,6 +1176,8 @@ class FruchtfolgeTabelleView(QWidget):
             for saison, text in enumerate(beet.zellen[:self.saisonanzahl()]):
                 if text:
                     self.setze_text(zeile, START_SPALTE + saison, text)
+            for saison, liter in enumerate(beet.kompost[:self.saisonanzahl()]):
+                self.setze_kompost(zeile, START_SPALTE + saison, liter)
             self._zeilenhoehe_anpassen(zeile)
         self.inhalt_geaendert.emit()
 
@@ -1167,10 +1226,35 @@ class FruchtfolgeTabelleView(QWidget):
             self.tabelle.setItem(zeile, spalte, item)
         item.setText(text)
         item.setData(ROLLE_LETZTER_WERT, text)
+        if not text.strip():
+            item.setData(ROLLE_KOMPOST, None)
         self._gesperrt = False
         if spalte >= START_SPALTE:
             self._zeilenhoehe_anpassen(zeile)
         self.inhalt_geaendert.emit()
+
+    def kompost(self, zeile: int) -> list[float]:
+        """Kompost je Saison in Litern je m²."""
+        items = [self.tabelle.item(zeile, s) for s in range(START_SPALTE, START_SPALTE + self.saisonanzahl())]
+        return [float(item.data(ROLLE_KOMPOST) or 0) if item else 0.0 for item in items]
+
+    def setze_kompost(self, zeile: int, spalte: int, liter: float) -> None:
+        item = self.tabelle.item(zeile, spalte)
+        if item is None or float(item.data(ROLLE_KOMPOST) or 0) == liter:
+            return
+        self._gesperrt = True
+        item.setData(ROLLE_KOMPOST, liter or None)
+        self._gesperrt = False
+        self.inhalt_geaendert.emit()
+
+    def setze_humus(self, zeile: int, bewertung: tuple[str, str] | None) -> None:
+        """(Wort, Farbname) unter dem Beetnamen, None blendet das Feld aus."""
+        item = self.tabelle.item(zeile, SPALTE_BEET)
+        if item is None or item.data(ROLLE_HUMUS) == bewertung:
+            return
+        self._gesperrt = True
+        item.setData(ROLLE_HUMUS, bewertung)
+        self._gesperrt = False
 
     def setze_ueberhang(self, zeile: int, spalte: int, oben: list[str], unten: list[str]) -> None:
         """Kulturen, die aus der Vorsaison noch stehen (oben) oder in die nächste überwintern (unten)."""
