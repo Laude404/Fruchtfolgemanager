@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.1.2 (Testversion)
+„Mehrere Kulturen pro Saison“ hat neue Regeln und lässt sich einfacher bedienen. Die einfache Tabelle bleibt, wie sie war.
+
+**Neue Regeln für mehrere Kulturen**
+- Keine feste Reihenfolge Stark, Mittel, Schwach mehr. Starkzehrer können nach 3 Jahren wiederkommen, Mittel- und Schwachzehrer sind frei. Die Aufbauart gibt nur noch die Länge des Zyklus vor
+- Volle Anbaupause nur nach Kulturen, deren Familie im Jahr länger als 14 Wochen auf dem Beet stand, sonst ein Hinweis. Bei Kreuzblütlern gelten immer 4 Jahre
+- Phacelia, Buchweizen und Winterroggen dürfen jedes Jahr stehen (Roggen nicht direkt neben Zuckermais)
+- Salat, Spinat und Radies sind mehrmals im selben Jahr möglich
+- Kulturen, die über den Winter stehen, erscheinen in beiden Jahren (grau) und zählen in dem Jahr, in dem sie länger stehen
+- Ist die Tabelle voll, prüft die App auch, ob die Folge wieder von vorn beginnen kann
+
+**Erntedauer**
+- Das Beet wird erst frei, wenn die Ernte vorbei ist, nicht schon beim Erntebeginn. Dafür hat jedes Gemüse eine Erntedauer
+- Für jedes Beet einstellbar in der Aussaattabelle (Spalte „Ernte“), für alle Beete in der Pflanzenliste
+- Mehrjährige Pflanzen wie Schnittlauch haben stattdessen eine Standdauer in Jahren
+
+**Bedienung**
+- Ist eine Saison fertig, öffnet sich die nächste, und die eben bearbeitete Zelle bleibt offen. Sie schließt sich erst, wenn du in einer anderen Zelle weiterarbeitest
+- Fertig gewählte Kulturen stehen als Text in der Zelle, ein Klick darauf öffnet sie zum Ändern. Die Auswahl für Pflanze und Monat erscheint nur noch für die Kultur, die gerade an der Reihe ist
+
 ## 0.1.1 (Testversion)
 Verbesserungen nach dem ersten Selbsttest, vor allem für „Mehrere Kulturen pro Saison“.
 

@@ -1,7 +1,9 @@
 """Editor einer Saison-Zelle bei "Mehrere Kulturen pro Saison" (nur Darstellung und Eingabe).
 
 Öffnet sich in der Zelle der Fruchtfolgetabelle (Doppelklick oder Taste) und zeigt die Kulturen
-untereinander, je Kultur ein Pflanzen- und ein Beetstart-Dropdown, darunter "+ Kultur" und "− Kultur".
+untereinander, darunter "+ Kultur" und "− Kultur". Fertige Kulturen (Pflanze und Beetstart gewählt) stehen
+als Text da, ein Klick öffnet sie wieder. Die beiden Dropdowns (Pflanze, Beetstart) gibt es immer nur für die
+Kultur, die gerade gewählt wird.
 Jede Auswahl wird sofort gemeldet; der Controller schreibt die Zelle, danach baut sich der Editor
 aus dem neuen Zustand (ZellenZustand) wieder auf.
 """
@@ -48,10 +50,26 @@ class ZellenZustand:
     hinzufuegen: bool = False
     grund: str = ""                      # warum keine weitere Kultur möglich ist
     alle_namen: list[str] = field(default_factory=list)  # Suche der ersten Pflanze (alle Pflanzen)
+    oben: list[str] = field(default_factory=list)   # stehen noch aus der Vorsaison (grau, nur Anzeige)
+    unten: list[str] = field(default_factory=list)  # überwintern in die nächste Saison (grau, nur Anzeige)
+
+
+def _fertig(kultur: EditorKultur) -> bool:
+    """Pflanze und Beetstart stehen fest (oder es gibt keinen Monat zur Auswahl)."""
+    return kultur.name is not None and bool(kultur.monat or kultur.monat_fest or not kultur.monat_optionen)
+
+
+def _monat_text(kultur: EditorKultur) -> str:
+    if not kultur.monat:
+        return "Vorjahr" if kultur.monat_fest else ""
+    return MONATE[kultur.monat - 1] + (" Vorjahr" if kultur.monat_fest else "")
 
 
 class _Zeile:
-    def __init__(self, pflanze: QComboBox, monat: QComboBox, suche: PflanzenSuche):
+    """Eine Kultur: fertig als Knopf mit Text, sonst als Pflanzen- und Beetstart-Dropdown."""
+
+    def __init__(self, text: QPushButton, pflanze: QComboBox, monat: QComboBox, suche: PflanzenSuche):
+        self.text = text
         self.pflanze = pflanze
         self.monat = monat
         self.suche = suche
@@ -65,7 +83,9 @@ class KulturenEditor(ZellenEditor):
     def __init__(self, abruf: Callable[[], ZellenZustand], parent=None):
         super().__init__(abruf, parent)
         self._zeilen: list[_Zeile] = []
+        self._fokus_ziel = None   # Pflanzen-Dropdown der aktiven Kultur, sonst der Text der ersten
         self._neue_zeile = False  # "+ Kultur" gedrückt, Pflanze noch nicht gewählt
+        self._geoeffnet: int | None = None  # fertige Kultur, die der Nutzer zum Ändern angeklickt hat
         self._anzahl = -1         # Anzahl Kulturen beim letzten Aufbau
         self._gemeldet: dict[int, str] = {}  # Kultur-Nr. -> zuletzt gemeldete Pflanze (nicht doppelt melden)
 
@@ -97,48 +117,87 @@ class KulturenEditor(ZellenEditor):
         layout = QVBoxLayout(self)
         layout.setContentsMargins(4, 4, 4, 4)
         layout.setSpacing(3)
+        self.oben, self.unten = QLabel(""), QLabel("")
+        for label in (self.oben, self.unten):
+            label.setObjectName("leise")
+            label.setVisible(False)
+        layout.addWidget(self.oben)
         layout.addLayout(self._raster)
+        layout.addWidget(self.unten)
         layout.addLayout(knoepfe)
         layout.addWidget(self.grund)
 
     # --- Aufbau ------------------------------------------------------------
     def _neu_aufbauen(self) -> None:
         self._zustand = self._abruf()
-        self._gemeldet.clear()
-        anzahl = len(self._zustand.kulturen)
+        kulturen = self._zustand.kulturen
+        anzahl = len(kulturen)
         if anzahl != self._anzahl:
             self._neue_zeile = False
+            self._geoeffnet = None
+        elif self._geoeffnet in self._gemeldet and _fertig(kulturen[self._geoeffnet]):
+            self._geoeffnet = None  # andere Pflanze gewählt, der Beetstart steht schon fest
+        self._gemeldet.clear()
         self._anzahl = anzahl
         self._zeigen()
 
+    def _aktive_zeile(self) -> int | None:
+        """Die Kultur mit den Dropdowns: angeklickt, neu oder die erste unfertige. None: alle fertig."""
+        kulturen = self._zustand.kulturen
+        if self._geoeffnet is not None and self._geoeffnet < len(kulturen):
+            return self._geoeffnet
+        if self._neue_zeile:
+            return len(kulturen)
+        return next((k for k, kultur in enumerate(kulturen) if not _fertig(kultur)), None)
+
     def _zeigen(self) -> None:
         z = self._zustand
+        for label, texte in ((self.oben, z.oben), (self.unten, z.unten)):
+            label.setText("\n".join(texte))
+            label.setVisible(bool(texte))
+        aktiv = self._aktive_zeile()
         noetig = len(z.kulturen) + (1 if self._neue_zeile else 0)
         while len(self._zeilen) < noetig:
             self._zeile_anlegen(len(self._zeilen))
+        # Erst zeigen, dann den Fokus umsetzen, dann ausblenden: Verschwindet das Widget mit Fokus, gibt Qt
+        # ihn weiter und die Tabelle schließt den Editor (wie beim Ausgrauen, siehe __init__).
+        for k, zeile in enumerate(self._zeilen[:noetig]):
+            for widget in ((zeile.pflanze, zeile.monat) if k == aktiv else (zeile.text,)):
+                widget.show()
+        ziel = self._fokus_ziel = self._zeilen[0].text if aktiv is None else self._zeilen[aktiv].pflanze
+        self.setFocusProxy(ziel)
+        fokus = QApplication.focusWidget()
+        if fokus is not None and self.isAncestorOf(fokus):
+            zeile = None if aktiv is None else self._zeilen[aktiv]
+            if zeile is None or fokus not in (zeile.pflanze, zeile.pflanze.lineEdit(), zeile.monat):
+                ziel.setFocus()
+        for k, zeile in enumerate(self._zeilen[:noetig]):
+            if k == aktiv:
+                zeile.text.hide()
+            else:
+                zeile.suche.schliessen()
+                zeile.pflanze.hide()
+                zeile.monat.hide()
         while len(self._zeilen) > noetig:
             zeile = self._zeilen.pop()
             zeile.suche.schliessen()
-            # Fokus vorher umsetzen: Verschwindet das Widget mit Fokus, gibt Qt ihn weiter und die
-            # Tabelle schließt den Editor (wie beim Ausgrauen, siehe __init__).
-            fokus = QApplication.focusWidget()
-            if fokus is not None and fokus in (zeile.pflanze, zeile.monat, zeile.pflanze.lineEdit()):
-                self._zeilen[0].pflanze.setFocus()
-            for widget in (zeile.pflanze, zeile.monat):
+            for widget in (zeile.text, zeile.pflanze, zeile.monat):
                 self._raster.removeWidget(widget)
                 widget.hide()
                 widget.deleteLater()
 
         for k, kultur in enumerate(z.kulturen):
-            self._pflanze_fuellen(self._zeilen[k].pflanze, k, kultur)
-            self._monat_fuellen(self._zeilen[k].monat, kultur)
-        if self._neue_zeile:
+            if k == aktiv:
+                self._pflanze_fuellen(self._zeilen[k], k, kultur)
+                self._monat_fuellen(self._zeilen[k].monat, kultur)
+            else:
+                self._text_fuellen(self._zeilen[k].text, kultur)
+        if self._neue_zeile and aktiv == len(z.kulturen):
             neu = self._zeilen[-1]
-            self._pflanze_fuellen(neu.pflanze, len(z.kulturen), EditorKultur(None, z.neue_optionen))
+            self._pflanze_fuellen(neu, aktiv, EditorKultur(None, z.neue_optionen))
             self._monat_fuellen(neu.monat, EditorKultur(None))
 
         erste_leer = z.kulturen and z.kulturen[0].name is None
-        self.setFocusProxy(self._zeilen[0].pflanze)
         self._aktivieren(self.btn_plus, z.hinzufuegen and not self._neue_zeile)
         self.btn_plus.setToolTip("Weitere Kultur nach der Ernte in dieser Saison planen" if z.hinzufuegen
                                  else z.grund)
@@ -154,12 +213,16 @@ class KulturenEditor(ZellenEditor):
         self._groesse_anpassen()
 
     def _aktivieren(self, widget, an: bool) -> None:
-        """Wie setEnabled, aber den Fokus vorher in die erste Pflanzen-Auswahl holen (siehe __init__)."""
-        if not an and widget.hasFocus() and self._zeilen and widget is not self._zeilen[0].pflanze:
-            self._zeilen[0].pflanze.setFocus()
+        """Wie setEnabled, aber den Fokus vorher in die Pflanzen-Auswahl holen (siehe __init__)."""
+        if not an and widget.hasFocus() and self._fokus_ziel is not None and widget is not self._fokus_ziel:
+            self._fokus_ziel.setFocus()
         widget.setEnabled(an)
 
     def _zeile_anlegen(self, k: int) -> None:
+        text = QPushButton(self)
+        text.setObjectName("kulturen_text")
+        text.setCursor(Qt.CursorShape.PointingHandCursor)
+        text.clicked.connect(lambda _=False, nr=k: self._oeffnen(nr))
         pflanze = QComboBox(self)
         monat = QComboBox(self)
         for combo in (pflanze, monat):
@@ -174,11 +237,26 @@ class KulturenEditor(ZellenEditor):
         monat.activated.connect(lambda _i, nr=k, c=monat: self._monat(nr, c))
         self._raster.addWidget(pflanze, k, 0)
         self._raster.addWidget(monat, k, 1)
-        pflanze.show()
-        monat.show()
-        self._zeilen.append(_Zeile(pflanze, monat, suche))
+        self._raster.addWidget(text, k, 0, 1, 2)
+        for widget in (text, pflanze, monat):
+            widget.hide()
+        self._zeilen.append(_Zeile(text, pflanze, monat, suche))
 
-    def _pflanze_fuellen(self, combo: QComboBox, k: int, kultur: EditorKultur) -> None:
+    @staticmethod
+    def _warnung_zeigen(widget, an: bool) -> None:
+        widget.setProperty("warnung", an)  # Farbe aus dem Theme (style.qss)
+        widget.style().unpolish(widget)
+        widget.style().polish(widget)
+
+    def _text_fuellen(self, knopf: QPushButton, kultur: EditorKultur) -> None:
+        monat = _monat_text(kultur)
+        knopf.setText((kultur.name or "") + (f" ({monat})" if monat else ""))
+        knopf.setToolTip("Anklicken zum Ändern"
+                         + (f"\nNicht empfohlen:\n- {kultur.warnung}" if kultur.warnung else ""))
+        self._warnung_zeigen(knopf, bool(kultur.warnung))
+
+    def _pflanze_fuellen(self, zeile: _Zeile, k: int, kultur: EditorKultur) -> None:
+        combo = zeile.pflanze
         combo.blockSignals(True)
         combo.clear()
         for name in kultur.name_optionen:
@@ -195,9 +273,7 @@ class KulturenEditor(ZellenEditor):
         combo.lineEdit().setPlaceholderText("Pflanze tippen oder wählen")
         # Erste Kultur (Fruchtfolgeglied): Suche in allen Pflanzen, eine unpassende wird orange markiert
         # wie in der einfachen Tabelle. Weitere Kulturen: nur die vorgefilterten Pflanzen.
-        zeile = self._zeilen[k] if k < len(self._zeilen) else None
-        if zeile is not None and zeile.pflanze is combo:
-            zeile.suche.quelle = list(self._zustand.alle_namen if k == 0 else kultur.name_optionen)
+        zeile.suche.quelle = list(self._zustand.alle_namen if k == 0 else kultur.name_optionen)
         tipp = (f"{len(kultur.name_optionen)} Pflanzen passen" if k > 0 or kultur.name is None
                 else f"Fruchtfolgeglied der Saison, {len(kultur.name_optionen)} Pflanzen passen")
         tipp += ("\nTippen sucht in allen Pflanzen, unpassende werden orange markiert" if k == 0
@@ -205,9 +281,7 @@ class KulturenEditor(ZellenEditor):
         if kultur.warnung:
             tipp += "\nNicht empfohlen:\n- " + kultur.warnung
         combo.setToolTip(tipp)
-        combo.setProperty("warnung", bool(kultur.warnung))  # Farbe aus dem Theme (style.qss)
-        combo.style().unpolish(combo)
-        combo.style().polish(combo)
+        self._warnung_zeigen(combo, bool(kultur.warnung))
         combo.blockSignals(False)
 
     def _monat_fuellen(self, combo: QComboBox, kultur: EditorKultur) -> None:
@@ -218,7 +292,7 @@ class KulturenEditor(ZellenEditor):
             combo.addItem("Beetstart", KEIN_MONAT)
             self._aktivieren(combo, False)
         elif kultur.monat_fest:
-            combo.addItem(f"{MONATE[kultur.monat - 1]} (Vorjahr)" if kultur.monat else "Vorjahr", kultur.monat)
+            combo.addItem(_monat_text(kultur), kultur.monat)
             self._aktivieren(combo, False)
             combo.setToolTip("Überwinterer: im Vorjahr gepflanzt oder gesät")
         else:
@@ -250,13 +324,24 @@ class KulturenEditor(ZellenEditor):
         if (aktuell and aktuell.casefold() == name.casefold()) or self._gemeldet.get(k, "").casefold() == name.casefold():
             return
         self._gemeldet[k] = name
+        self._neue_zeile = False  # eingetragen: Ein Überwinterer steht danach schon in der nächsten Saison
         self.pflanze_gewaehlt.emit(k, name)
+        self.aktualisieren()  # auch wenn die Eingabe abgelehnt wurde und die Zelle gleich bleibt
 
     def _monat(self, k: int, combo: QComboBox) -> None:
         monat = combo.currentData()
+        self._geoeffnet = None  # mit dem Monat ist die Kultur fertig
         self.monat_gewaehlt.emit(k, monat if isinstance(monat, int) else KEIN_MONAT)
+        self.aktualisieren()  # auch wenn derselbe Monat gewählt wurde und die Zelle gleich bleibt
+
+    def _oeffnen(self, k: int) -> None:
+        """Fertige Kultur wieder ändern. Eine noch leere neue Kultur entfällt dabei."""
+        self._geoeffnet = k
+        self._neue_zeile = False
+        self._zeigen()
 
     def _plus(self) -> None:
+        self._geoeffnet = None
         self._neue_zeile = True
         self._zeigen()
         zeile = self._zeilen[-1]

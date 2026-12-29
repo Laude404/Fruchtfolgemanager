@@ -59,7 +59,7 @@ class Hauptfenster(QMainWindow):
         self.todo_controller = TodoController(daten, self.tabelle_controller)
         self.kulturen_controller = KulturenController(daten, self.tabelle_controller)
         self.mischfrucht_controller = MischfruchtController(daten, self.tabelle_controller)
-        self.aussaat_controller = AussaatController(daten, self.tabelle_controller)
+        self.aussaat_controller = AussaatController(daten, self.tabelle_controller, self.kulturen_controller)
         self.saisonplanung_controller = SaisonplanungController(daten, self.blaetter_controller, self)
         self.arbeitstabelle_controller = ArbeitstabelleController(daten, self.blaetter_controller,
                                                                   self.saisonplanung_controller, self)

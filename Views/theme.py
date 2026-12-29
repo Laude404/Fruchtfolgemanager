@@ -36,7 +36,7 @@ RADIUS_FELD = 4
 RADIUS_KARTE = 6
 
 FARBNAMEN = ("g0", "g1", "g2", "g3", "g4", "primaer", "zweit", "warnung", "fehler", "markierung",
-             "anzucht", "im_beet", "ernte")
+             "anzucht", "im_beet", "ernte", "ernte_hell")
 
 
 @dataclass

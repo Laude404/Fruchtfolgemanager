@@ -14,9 +14,11 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-from models.komplexe_regeln import Saisons, pausenkonflikt
+from models.komplexe_regeln import Saisons, anbaupause
 from models.mischkultur import RUBRIKEN, Mischkultur
 from models.pflanzendaten import Pflanze, Pflanzendaten
+
+PAUSE_GLEICHE_PFLANZE = {"erbse": 6}  # nur Erbse nach Erbse, wegen Selbstunverträglichkeit
 
 
 @dataclass
@@ -41,6 +43,30 @@ def beschreibung(eintrag: Mischkultur) -> str:
     if eintrag.rubrik:
         zeilen.append(f"{eintrag.rubrik.capitalize()}: {RUBRIKEN.get(eintrag.rubrik, '')}")
     return "\n".join(zeilen)
+
+
+def _saisons_text(anzahl: int) -> str:
+    return "der Vorsaison" if anzahl == 1 else f"vor {anzahl} Saisons"
+
+
+def pausenkonflikt(frueher: Pflanze, spaeter: Pflanze, abstand: int, mischfrucht: bool = False) -> str:
+    """Grund, warum spaeter nicht abstand Saisons nach frueher stehen soll, sonst leer.
+
+    mischfrucht: frueher stand als Mischfrucht auf dem Beet (wird im Text genannt).
+    """
+    name = f"Mischfrucht {frueher.name}" if mischfrucht else frueher.name
+    pause = PAUSE_GLEICHE_PFLANZE.get(spaeter.name.casefold(), 0)
+    if frueher.name.casefold() == spaeter.name.casefold() and abstand < pause:
+        return f"Anbaupause {spaeter.name} {pause} Jahre: {name} stand {_saisons_text(abstand)} auf dem Beet"
+    familie = spaeter.pflanzenfamilie
+    if frueher.pflanzenfamilie != familie:
+        return ""
+    if abstand == 1:
+        return f"Pflanzenfamilie {familie} folgt direkt auf {name} ({_saisons_text(1)})"
+    pause = anbaupause(familie)
+    if abstand < pause:
+        return f"Anbaupause {familie} {pause} Jahre: {name} stand {_saisons_text(abstand)} auf dem Beet"
+    return ""
 
 
 class MischfruchtRegeln:

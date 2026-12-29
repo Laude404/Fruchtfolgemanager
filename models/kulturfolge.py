@@ -23,7 +23,11 @@ MISCH_TRENNER = " & "  # Hauptfrucht & Mischfrucht
 MAX_KULTUREN = 3
 VORJAHR = "Vorjahr"
 
-_MIT_MONAT = re.compile(r"^(?P<name>.*?)\s*\((?P<monat>" + "|".join(MONATE) + r")(?P<vorjahr> " + VORJAHR + r")?\)$")
+FORTSETZUNG = "weiter"
+
+_MIT_MONAT = re.compile(r"^(?P<name>.*?)\s*\((?P<monat>" + "|".join(MONATE) + r")(?P<vorjahr> " + VORJAHR + r")?"
+                        r"(?:, (?P<dauer>\d+) (?P<einheit>Wo|J))?\)$")
+_FORTSETZUNG = re.compile(r"^(?P<name>.*?)\s*\(" + FORTSETZUNG + r"\)$")
 
 
 @dataclass(frozen=True)
@@ -32,11 +36,18 @@ class Kultur:
     monat: int | None = None   # Beetstart 1-12, None = noch nicht festgelegt
     vorjahr: bool = False      # im Vorjahr gepflanzt (Überwinterer, erstes Glied der Saison)
     misch: str | None = None   # Mischfrucht, teilt sich das Beet mit dieser Kultur
+    ernte: int | None = None   # eigene Erntedauer in Wochen, None = Wert der Pflanzenliste
+    jahre: int | None = None   # eigene Standdauer in Jahren (mehrjährige Pflanzen), None = Pflanzenliste
+    fortsetzung: bool = False  # mehrjährige Pflanze aus einer früheren Saison, steht noch auf dem Beet
 
     def als_text(self) -> str:
         text = self.name
+        if self.fortsetzung:
+            return f"{text} ({FORTSETZUNG})"
         if self.monat is not None:
             zusatz = f" {VORJAHR}" if self.vorjahr else ""
+            if self.ernte or self.jahre:
+                zusatz += f", {self.ernte} Wo" if self.ernte else f", {self.jahre} J"
             text += f" ({MONATE[self.monat - 1]}{zusatz})"
         return text + (MISCH_TRENNER + self.misch if self.misch else "")
 
@@ -54,8 +65,13 @@ def zelle_lesen(text: str) -> list[Kultur]:
             continue
         treffer = _MIT_MONAT.match(teil)
         if treffer:
+            dauer = int(treffer["dauer"]) if treffer["dauer"] else None
+            wochen = treffer["einheit"] == "Wo"
             kulturen.append(Kultur(treffer["name"].strip(), MONATE.index(treffer["monat"]) + 1,
-                                   bool(treffer["vorjahr"]), misch))
+                                   bool(treffer["vorjahr"]), misch,
+                                   dauer if wochen else None, None if wochen else dauer))
+        elif weiter := _FORTSETZUNG.match(teil):
+            kulturen.append(Kultur(weiter["name"].strip(), fortsetzung=True))
         else:
             kulturen.append(Kultur(teil, misch=misch))
     return kulturen

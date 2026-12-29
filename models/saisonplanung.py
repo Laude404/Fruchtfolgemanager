@@ -137,6 +137,10 @@ def planen(stand: Tabellenstand, saison: int, daten: Pflanzendaten, planung: Pla
             zeilen.append(PlanZeile(b, beet, breite, laenge, eigen, leer_text="in dieser Saison nicht belegt"))
             continue
         for k, kultur in enumerate(kulturen):
+            if kultur.fortsetzung:  # eine mehrjährige Pflanze zählt nur in der Saison, in der sie gepflanzt wird
+                zeilen.append(PlanZeile(b, beet, breite, laenge, eigen,
+                                        leer_text=f"{kultur.name} (mehrjährig, steht noch)"))
+                continue
             zeile = PlanZeile(b, beet, breite, laenge, eigen)
             _kultur_fuellen(zeile, saison, k, kultur, daten, planung.auswahl)
             zeilen.append(zeile)
@@ -191,7 +195,7 @@ def _kultur_fuellen(zeile: PlanZeile, saison: int, k: int, kultur: Kultur,
         else:
             gewaehlt.monat = None  # Monat in der Fruchtfolgetabelle geändert: der gilt wieder
     if zeile.monat is not None:
-        zeile.zeitraum = zeitraum(kd, zeile.monat, kultur.vorjahr)
+        zeile.zeitraum = zeitraum(kd, zeile.monat, kultur.vorjahr, kultur.ernte, kultur.jahre)
 
     for feld in WAEHLBAR:
         spanne = getattr(anbau, feld) if anbau else None

@@ -9,7 +9,7 @@ selbst geändert, und er bleibt. Selbst angelegte Pflanzen bleiben unverändert,
 Familienregeln und Mischkulturen kann der Nutzer nicht ändern, sie kommen immer aus der Vorlage.
 
 Was zusammengehört, zählt als ein Wert, damit nach dem Abgleich nichts widersprüchlich ist:
-Bezug und Anzucht; Kulturdauer und Überwinterung eines Monats.
+Bezug und Anzucht; Kulturdauer und Überwinterung eines Monats; alle Angaben zur Erntedauer.
 
 Vor jeder Änderung an den Pflanzen entsteht eine Sicherung im Ordner „Sicherungen“.
 """
@@ -79,6 +79,8 @@ def _werte_lesen(verbindung: sqlite3.Connection) -> dict[str, tuple[str, Werte]]
         if k := kultur.get(name.casefold()):
             werte["kultur.bezug"] = [k.bezug, list(k.anzucht) if k.anzucht else None]
             werte["kultur.hinweis"] = k.hinweis
+            if k.ernte:
+                werte["kultur.ernte"] = [k.ernte.wochen, k.ernte.max_wochen, k.ernte.bis_monat, k.ernte.jahre]
             for monat, tage in k.dauer.items():
                 werte[f"kultur.monat.{monat}"] = [*tage, monat in k.ueberwinterung]
         if a := anbau.get(name.casefold()):
@@ -104,7 +106,8 @@ def _werte_schreiben(verbindung: sqlite3.Connection, name: str, werte: Werte, ne
             name, bezug, tuple(anzucht) if anzucht else None,
             {m: (von, bis) for m, (von, bis, _winter) in monate.items()},
             frozenset(m for m, (_von, _bis, winter) in monate.items() if winter),
-            werte.get("kultur.hinweis", "")))
+            werte.get("kultur.hinweis", ""),
+            kd.Ernte(*werte["kultur.ernte"]) if werte.get("kultur.ernte") else None))
     if "anbau.hinweis" in werte:
         spannen = {feld: werte.get(f"anbau.{feld}") for feld in ad.FELDER}
         ad.speichere(verbindung, ad.Anbaudaten(
@@ -137,6 +140,8 @@ def _ohne_basis(nutzer: Werte, vorlage: Werte) -> Werte:
     for gruppe in ("kultur.", "anbau."):
         if not any(f.startswith(gruppe) for f in nutzer):
             ergebnis.update({f: w for f, w in vorlage.items() if f.startswith(gruppe)})
+    if "kultur.ernte" in vorlage:  # gibt es erst seit 0.1.2
+        ergebnis.setdefault("kultur.ernte", vorlage["kultur.ernte"])
     return ergebnis
 
 

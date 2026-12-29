@@ -15,6 +15,7 @@
     "anzucht": "#cfe0ee",
     "im_beet": "#d5e8d4",
     "ernte": "#e9a94f",
+    "ernte_hell": "#f5d9ad",
     "aufbau": ["#d3e4ee", "#d6e9d2", "#e3d9ee", "#efe3c9"],
     "schatten": true
   },
@@ -32,6 +33,7 @@
     "anzucht": "#2b4558",
     "im_beet": "#2b4530",
     "ernte": "#a8732a",
+    "ernte_hell": "#5e4a2c",
     "aufbau": ["#2a3d48", "#2d4330", "#3a3247", "#4a4030"],
     "schatten": false
   }

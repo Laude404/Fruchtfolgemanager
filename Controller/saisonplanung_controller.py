@@ -176,10 +176,12 @@ class SaisonplanungController:
         hinweise = list(z.hinweise)
         if z.zeitraum is not None and z.zeitraum.bekannt:
             ernte = monatsname(z.zeitraum.ernte_von)
-            if z.zeitraum.ernte_bis != z.zeitraum.ernte_von:
-                ernte += f" bis {monatsname(z.zeitraum.ernte_bis)}"
             pflanze = self.daten.finde_pflanze(z.pflanze)
-            hinweise.insert(0, f"{'Blühbeginn' if pflanze and pflanze.ist_gruenduengung else 'Erntebeginn'} {ernte}")
+            gruen = pflanze is not None and pflanze.ist_gruenduengung
+            spaetestens = z.zeitraum.ernte_bis if gruen else min(z.zeitraum.ernte_bis, z.zeitraum.ende)
+            if spaetestens != z.zeitraum.ernte_von:
+                ernte += f" bis {monatsname(spaetestens)}"
+            hinweise.insert(0, f"{'Blühbeginn' if gruen else 'Erntebeginn'} {ernte}")
         if z.anbau_hinweis:
             hinweise.append(z.anbau_hinweis)
         zellen[SP_HINWEIS] = Zelle(", ".join(hinweise), "\n".join(hinweise))

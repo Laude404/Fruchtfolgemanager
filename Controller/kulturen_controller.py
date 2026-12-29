@@ -41,15 +41,21 @@ class KulturenController:
         s = spalte - START_SPALTE
         vorschlaege = self.tc.vorschlaege(zeile, spalte)
         kulturen = self._kulturen(zeile, spalte)
+        saisons = self.tc.saisons(zeile)
+        ueberhang = self.regeln.ueberhaenge(saisons)[s]
         if not kulturen:
             return ZellenZustand([EditorKultur(None, vorschlaege)], alle_namen=self.daten.namen,
+                                 oben=ueberhang.oben, unten=ueberhang.unten,
                                  grund="Erst die erste Pflanze (Fruchtfolgeglied) wählen.")
 
-        aufbauart = self.tabelle.aufbauart_der_zeile(zeile)
-        saisons = self.tc.saisons(zeile)
-        pruefungen = self.regeln.pruefe_zeile(aufbauart, saisons)[s]
+        pruefungen = self.regeln.pruefe_zeile(saisons)[s]
         eintraege = []
         for k, kultur in enumerate(kulturen):
+            if kultur.fortsetzung:
+                eintraege.append(EditorKultur(kultur.name, monat_fest=True,
+                                              hinweis="Mehrjährig, steht noch. Die Standdauer lässt sich in der "
+                                                      "Aussaattabelle ändern"))
+                continue
             pflanze = self.daten.finde_pflanze(kultur.name)
             pruefung = pruefungen[k] if k < len(pruefungen) else None
             warnung = "\n- ".join(pruefung.gruende) if pruefung is not None and pruefung.gruende else ""
@@ -57,8 +63,8 @@ class KulturenController:
                 optionen = vorschlaege
                 monate = [] if kultur.vorjahr or pflanze is None else self.regeln.monate(pflanze)
             else:
-                optionen = [p.name for p in self.regeln.kandidaten(aufbauart, saisons, s, k)]
-                ab, _ = self.regeln.fruehester_start(saisons[s], k)
+                optionen = [p.name for p in self.regeln.kandidaten(saisons, s, k)]
+                ab, _ = self.regeln.fruehester_start(saisons, s, k)
                 monate = self.regeln.monate(pflanze, ab) if pflanze is not None and ab else []
             if pflanze is None:
                 warnung = warnung or "Nicht in der Pflanzenliste"
@@ -66,12 +72,13 @@ class KulturenController:
             eintraege.append(EditorKultur(kultur.name, optionen, kultur.monat, monate, kultur.vorjahr, warnung,
                                           hinweis))
 
-        moeglich, grund = self.regeln.weitere_kultur(aufbauart, saisons, s)
-        neue = [p.name for p in self.regeln.kandidaten(aufbauart, saisons, s, len(kulturen))] if moeglich else []
-        ab, _ = self.regeln.fruehester_start(kulturen, len(kulturen))
+        moeglich, grund = self.regeln.weitere_kultur(saisons, s)
+        neue = [p.name for p in self.regeln.kandidaten(saisons, s, len(kulturen))] if moeglich else []
+        ab, _ = self.regeln.fruehester_start(saisons, s, len(kulturen))
         return ZellenZustand(eintraege, neue_optionen=neue,
                              neue_hinweis=f"Beetstart ab {monatsname(ab)}." if moeglich and ab else "",
-                             hinzufuegen=moeglich, grund=grund, alle_namen=self.daten.namen)
+                             hinzufuegen=moeglich, grund=grund, alle_namen=self.daten.namen,
+                             oben=ueberhang.oben, unten=ueberhang.unten)
 
     # --- Eingaben ------------------------------------------------------------
     def pflanze_gewaehlt(self, zeile: int, spalte: int, k: int, name: str) -> None:
@@ -92,7 +99,7 @@ class KulturenController:
             return
         # Gibt es für die Pflanze genau einen passenden Monat, wird er gleich eingetragen.
         pflanze = self.daten.finde_pflanze(name)
-        ab, _ = self.regeln.fruehester_start(kulturen, k)
+        ab, _ = self.regeln.fruehester_start(self.tc.saisons(zeile), spalte - START_SPALTE, k)
         monate = self.regeln.monate(pflanze, ab) if pflanze and ab else []
         if len(monate) == 1:
             kulturen[k] = kulturen[k].mit(monat=monate[0])
@@ -108,6 +115,21 @@ class KulturenController:
         kulturen[k] = kulturen[k].mit(monat=None if monat == KEIN_MONAT else monat, vorjahr=False)
         self._schreiben(zeile, spalte, kulturen)
         self._ueberwinterung_pruefen(zeile, spalte, k)
+
+    def dauer_gewaehlt(self, zeile: int, spalte: int, k: int, wert: int) -> None:
+        """Eigene Erntedauer (Wochen) bzw. Standdauer (Jahre) für dieses Beet. Der Wert der Pflanzenliste
+        wird nicht gemerkt, dann gilt auch eine spätere Änderung dort."""
+        kulturen = self._kulturen(zeile, spalte) if zeile >= 0 and spalte >= START_SPALTE else []
+        daten = self.daten.kulturdaten_von(kulturen[k].name) if k < len(kulturen) else None
+        if daten is None or kulturen[k].monat is None:
+            return
+        self.tc.meldung_setzen("")
+        if daten.mehrjaehrig:
+            kulturen[k] = kulturen[k].mit(ernte=None, jahre=wert if wert != daten.ernte.jahre else None)
+        else:
+            vorgabe = daten.erntewochen(kulturen[k].monat)
+            kulturen[k] = kulturen[k].mit(ernte=wert if wert != vorgabe else None, jahre=None)
+        self._schreiben(zeile, spalte, kulturen)
 
     def kultur_entfernen(self, zeile: int, spalte: int) -> None:
         kulturen = self._kulturen(zeile, spalte) if zeile >= 0 and spalte >= START_SPALTE else []

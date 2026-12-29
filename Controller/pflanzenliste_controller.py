@@ -25,6 +25,8 @@ from Views.listen_view import (
 FELD_BEZUG = "bezug"
 FELD_ANZUCHT = "anzucht"
 FELD_UEBERWINTERUNG = "ueberwinterung"
+FELD_ERNTE = "ernte"
+FELD_ERNTE_BIS = "ernte_bis"
 FELD_HINWEIS = "hinweis"
 
 
@@ -40,6 +42,12 @@ def neue_kulturdaten(alt: kd.Kulturdaten, feld: str, text: str) -> kd.Kulturdate
         return replace(alt, anzucht=kd.spanne_lesen(text))
     if feld == FELD_UEBERWINTERUNG:
         return replace(alt, ueberwinterung=kd.monate_lesen(text))
+    if feld == FELD_ERNTE:
+        return replace(alt, ernte=kd.ernte_lesen(text, alt.ernte))
+    if feld == FELD_ERNTE_BIS:
+        if alt.ernte is None:
+            raise ValueError("Bitte zuerst die Erntedauer eintragen.")
+        return replace(alt, ernte=replace(alt.ernte, bis_monat=kd.monat_lesen(text)))
     if feld == FELD_HINWEIS:
         return replace(alt, hinweis=text.replace(";", ","))
     if feld.startswith("monat:"):
@@ -84,6 +92,9 @@ class PflanzenlisteController:
             zeile.anzucht = kd.spanne_text(daten.anzucht)
             zeile.monate = {m: kd.spanne_text(t) for m, t in daten.dauer.items()}
             zeile.ueberwinterung = kd.monate_text(daten.ueberwinterung)
+            zeile.ernte = kd.ernte_text(daten.ernte)
+            zeile.ernte_tipp = self._ernte_tipp(daten, pflanze)
+            zeile.ernte_bis = kd.MONATE[daten.ernte.bis_monat - 1] if daten.ernte and daten.ernte.bis_monat else ""
             zeile.quelle = daten.hinweis
             zeile.hat_kulturdaten = bool(daten.dauer)
         anbau = self.daten.anbaudaten_von(pflanze.name)
@@ -93,6 +104,20 @@ class PflanzenlisteController:
                            SP_ANBAU_HINWEIS: anbau.hinweis}
             zeile.hat_anbaudaten = anbau.reihenabstand is not None or anbau.saatmenge is not None
         return zeile
+
+    @staticmethod
+    def _ernte_tipp(daten: kd.Kulturdaten, pflanze) -> str:
+        if pflanze.ist_gruenduengung:
+            return "Gründüngung wird eingearbeitet, sie hat keine Erntedauer"
+        if daten.ernte is None:
+            return ("Wochen vom Erntebeginn, bis das Beet frei ist, z. B. 3.\n"
+                    "Mehrjährige Pflanzen: Standdauer in Jahren, z. B. 2 J")
+        if daten.mehrjaehrig:
+            return "Mehrjährig: So viele Jahre steht die Pflanze auf dem Beet"
+        if daten.ernte.wochen is None:
+            return "Leer: Die Tage bis Erntebeginn reichen hier schon bis zum Ende der Ernte"
+        grenze = f" Belegt sind höchstens {daten.ernte.max_wochen} Wochen." if daten.ernte.max_wochen else ""
+        return f"Wochen vom Erntebeginn, bis das Beet frei ist.{grenze}\nJe Beet änderbar in der Aussaattabelle."
 
     def wert_geaendert(self, pflanze: str, feld: str, text: str) -> None:
         """Eingabe in eine Zelle: prüfen und speichern, bei Fehler Hinweis und alter Wert."""

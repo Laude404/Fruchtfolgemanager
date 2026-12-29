@@ -62,6 +62,7 @@ ROLLE_AUFBAUART = Qt.ItemDataRole.UserRole       # voller Name der Aufbauart (Au
 ROLLE_LETZTER_WERT = Qt.ItemDataRole.UserRole + 1  # zuletzt angenommener Text (Pflanzenzellen)
 ROLLE_BREITE = Qt.ItemDataRole.UserRole + 2        # Beetbreite in m (Beet-Spalte)
 ROLLE_LAENGE = Qt.ItemDataRole.UserRole + 3        # Beetlänge in m (Beet-Spalte)
+ROLLE_UEBERHANG = Qt.ItemDataRole.UserRole + 4     # Kulturen aus Nachbarsaisons: (oben, unten), nur Anzeige
 
 # Zellfarben kommen aus dem Theme (Views/theme.py): Warnung, Füllung, unvollständig, Markierung, Aufbauart
 FARBE_STUFE = {"nicht_empfohlen": "warn_flaeche", "fuellung": "im_beet", "unvollstaendig": "fehler_flaeche"}
@@ -126,7 +127,7 @@ class ZellenDelegate(HoverDelegate):
             painter.fillRect(option.rect, farbe("hover"))
         QStyledItemDelegate.paint(self, painter, option, index)  # Hintergrund, Auswahl, Text (einfache Tabelle)
         if self._kaesten(index):
-            self._kulturen_zeichnen(painter, option, index.data() or "")
+            self._kulturen_zeichnen(painter, option, index.data() or "", index.data(ROLLE_UEBERHANG))
         if self._ist_hervorgehoben(index):
             painter.save()
             painter.setPen(QPen(farbe("markierung_rand"), 2))
@@ -135,10 +136,13 @@ class ZellenDelegate(HoverDelegate):
         self.linien_zeichnen(painter, option.rect)
 
     @staticmethod
-    def _kulturen_zeichnen(painter, option, text: str) -> None:
+    def _kulturen_zeichnen(painter, option, text: str, ueberhang=None) -> None:
         """Die Kulturen stehen untereinander, oben beginnend (nicht senkrecht zentriert). Zwischen zwei Kulturen
-        steht ein feiner Strich, so sieht man, dass sie nacheinander wachsen und nicht zusammen."""
-        teile = [t.strip().replace(MISCH_TRENNER, " + ") for t in text.split(TRENNER.strip()) if t.strip()]
+        steht ein feiner Strich, so sieht man, dass sie nacheinander wachsen und nicht zusammen.
+        Kulturen, die aus der Vorsaison noch stehen oder in die nächste überwintern, sind grau."""
+        oben, unten = ueberhang or ([], [])
+        eigene = [t.strip().replace(MISCH_TRENNER, " + ") for t in text.split(TRENNER.strip()) if t.strip()]
+        teile = [*oben, *eigene, *unten]
         if not teile:
             return
         metrik = option.fontMetrics
@@ -154,7 +158,7 @@ class ZellenDelegate(HoverDelegate):
                 mitte = y - KASTEN_ABSTAND // 2 - 1
                 painter.setPen(QPen(strich, 1))
                 painter.drawLine(links, mitte, links + breite, mitte)
-            painter.setPen(farbe("g4"))
+            painter.setPen(farbe("g4" if len(oben) <= nr < len(oben) + len(eigene) else "g3"))
             innen = QRect(links + 2, y, breite - 2, hoehe)
             painter.drawText(innen, int(Qt.AlignmentFlag.AlignLeft | Qt.AlignmentFlag.AlignVCenter),
                              metrik.elidedText(teil, Qt.TextElideMode.ElideRight, innen.width()))
@@ -398,8 +402,10 @@ class FruchtfolgeTabelleView(QWidget):
         self.komplex_box.setToolTip("Mehrere Kulturen nacheinander in einer Saison planen.\n"
                                     "Doppelklick auf eine Saison-Zelle: Pflanzen und Beetstart-Monat wählen,\n"
                                     "mit „+ Kultur“ / „− Kultur“ weitere Kulturen planen.\n"
+                                    "Fertige Kulturen zum Ändern anklicken.\n"
                                     "Die Aussaattabelle darunter zeigt die Kulturen der markierten Zelle.\n"
-                                    "Zusätzlich werden die Anbaupausen der Pflanzenfamilien geprüft.\n\n"
+                                    "Geprüft werden Anbaupausen, der Abstand zwischen Starkzehrern und ob das Beet frei ist.\n"
+                                    "Die Aufbauart gibt hier nur die Länge des Zyklus vor.\n\n"
                                     "Nicht zusammen mit „Mischfrucht Vorschläge“ möglich.")
         self.mischfrucht_box = QCheckBox("Mischfrucht Vorschläge")
         self.mischfrucht_box.setToolTip(
@@ -466,9 +472,11 @@ class FruchtfolgeTabelleView(QWidget):
         self.tabelle = FruchtfolgeTabelle(0, START_SPALTE)
         self._delegate = ZellenDelegate(vorschlaege, alle_namen, darf_bearbeiten, kuerzel,
                                         self.modus, self.folge_text, self.tabelle)
-        self._delegate.kultur_pflanze.connect(self.kultur_pflanze)
-        self._delegate.kultur_monat.connect(self.kultur_monat)
-        self._delegate.kultur_entfernen.connect(self.kultur_entfernen)
+        for signal, weiter in ((self._delegate.kultur_pflanze, self.kultur_pflanze),
+                               (self._delegate.kultur_monat, self.kultur_monat),
+                               (self._delegate.kultur_entfernen, self.kultur_entfernen)):
+            signal.connect(lambda zeile, spalte, *_: self._in_arbeit_merken(zeile, spalte))  # vor dem Schreiben
+            signal.connect(weiter)
         self._delegate.misch_hauptfrucht.connect(self._misch_hauptfrucht)
         self._delegate.misch_mischfrucht.connect(self._misch_mischfrucht)
         self.tabelle.setItemDelegate(self._delegate)
@@ -507,11 +515,16 @@ class FruchtfolgeTabelleView(QWidget):
         layout.addStretch(1)          # der Rest der Card bleibt frei
 
         # Offene Editoren: in jeder Zeile steht der Editor schon in der ersten unausgefüllten Zelle
+        # und (mehrere Kulturen) in der Zelle, in der gerade gearbeitet wurde
         self._offene: list[list] = []  # [QPersistentModelIndex, Ansicht, Zeilentexte]
+        self._in_arbeit: QPersistentModelIndex | None = None
         self._zellen_editoren: list[tuple[QPersistentModelIndex, ZellenEditor]] = []
         self._misch_wahl: list[QPersistentModelIndex] = []  # Hauptfrucht gewählt, Mischfrucht noch offen
         self._editoren_timer = self._einmal_timer(self._offene_editoren_setzen)
         self._hoehen_timer = self._einmal_timer(self._alle_zeilenhoehen)
+        self._verlassen_timer = self._einmal_timer(self._arbeit_verlassen)
+        self._verlassen_timer.setInterval(150)
+        QApplication.instance().focusChanged.connect(self._fokus_gewechselt)
         self._delegate.zellen_editor_neu.connect(self._zellen_editor_merken)
         self.inhalt_geaendert.connect(self._editoren_timer.start)
         self._delegate.closeEditor.connect(lambda *_: self._editoren_timer.start())
@@ -525,6 +538,7 @@ class FruchtfolgeTabelleView(QWidget):
         self.tabelle.entf_gedrueckt.connect(self._entf)
         self.komplex_box.toggled.connect(self._komplex_umschalten)
         self.mischfrucht_box.toggled.connect(self._mischfrucht_umschalten)
+        self.tabelle.currentCellChanged.connect(lambda z, s, _z, _s: self._andere_zelle(z, s))
         self.tabelle.currentCellChanged.connect(lambda z, s, _z, _s: self._misch_wahl_verlassen(z, s))
         self.tabelle.currentCellChanged.connect(lambda z, s, _z, _s: self.zelle_gewaehlt.emit(z, s))
         self.tabelle.currentCellChanged.connect(lambda z, _s, _z, _s2: self._groesse_anzeigen(z))
@@ -650,6 +664,7 @@ class FruchtfolgeTabelleView(QWidget):
     def _ansicht_wechseln(self) -> None:
         """Breitere, höhere Zellen, damit mehrere Kulturen untereinander lesbar sind."""
         self._misch_wahl.clear()
+        self._in_arbeit = None
         if self.tabelle.state() == QAbstractItemView.State.EditingState:
             zeile, spalte = self.aktuelle_zelle()
             self.tabelle.setCurrentCell(-1, -1)  # offenen Editor schließen, er passt nicht zur neuen Ansicht
@@ -673,7 +688,10 @@ class FruchtfolgeTabelleView(QWidget):
         modus = self.modus()
         hoehe = self._mindesthoehe()
         if modus == KOMPLEX:
-            kulturen = max([len(zelle) for zelle in zellen] + [KULTUREN_MIN])
+            grau = [self.tabelle.item(zeile, START_SPALTE + s).data(ROLLE_UEBERHANG) or ([], [])
+                    if self.tabelle.item(zeile, START_SPALTE + s) else ([], []) for s in range(len(zellen))]
+            kulturen = max([len(zelle) + len(oben) + len(unten) for zelle, (oben, unten) in zip(zellen, grau)]
+                           + [KULTUREN_MIN])
             hoehe = ZellenDelegate.kasten_hoehe(self.tabelle.fontMetrics(), kulturen)
         elif any(kultur.misch for zelle in zellen for kultur in zelle):
             hoehe = ZellenDelegate.kasten_hoehe(self.tabelle.fontMetrics(), 2)
@@ -729,6 +747,43 @@ class FruchtfolgeTabelleView(QWidget):
             self._misch_wahl = bleibt
             self._editoren_timer.start()
 
+    # Mehrere Kulturen: Ist die Saison fertig, öffnet sich die nächste. Die eben bearbeitete Zelle bleibt trotzdem
+    # offen (zum Beispiel für "+ Kultur"), bis der Nutzer in eine andere Zelle geht.
+    def _in_arbeit_merken(self, zeile: int, spalte: int) -> None:
+        zelle = QPersistentModelIndex(self.tabelle.model().index(zeile, spalte))
+        if any(eintrag[0] == zelle for eintrag in self._offene):  # Doppelklick-Editoren bleiben ohnehin offen
+            self._in_arbeit = zelle
+
+    def _andere_zelle(self, zeile: int, spalte: int) -> None:
+        """Eine andere Zelle ist markiert: Die eben bearbeitete ist damit fertig."""
+        zelle = self._in_arbeit
+        if zelle is not None and zeile >= 0 and (zeile, spalte) != (zelle.row(), zelle.column()):
+            self._in_arbeit = None
+            self._editoren_timer.start()
+
+    def _fokus_gewechselt(self, _alt, _neu) -> None:
+        if self._in_arbeit is not None and not sip.isdeleted(self._verlassen_timer):
+            self._verlassen_timer.start()
+
+    def _arbeit_verlassen(self) -> None:
+        """Schließt die fertige Zelle, wenn der Nutzer inzwischen woanders in der Tabelle arbeitet."""
+        if self._in_arbeit is None:
+            return
+        if QApplication.activePopupWidget() is not None:  # eine offene Liste soll nicht verrutschen
+            self._verlassen_timer.start()
+            return
+        if self._in_arbeit.isValid():
+            fokus = QApplication.focusWidget()
+            if fokus is None or not (fokus is self.tabelle or self.tabelle.isAncestorOf(fokus)):
+                return  # Fokus außerhalb der Tabelle, zum Beispiel im Menü: offen lassen
+            if self._hat_fokus(self._in_arbeit):
+                return
+            if fokus is self.tabelle and self.aktuelle_zelle() == (self._in_arbeit.row(), self._in_arbeit.column()):
+                return
+        self._in_arbeit = None
+        self._editoren_timer.start()
+        self.zelle_gewaehlt.emit(*self.aktuelle_zelle())
+
     def _ziel_spalte(self, zeile: int) -> int | None:
         """Erste unausgefüllte Saison der Zeile: leer, eine Hauptfrucht, deren Mischfrucht gerade gewählt wird,
         oder (mehrere Kulturen) eine Kultur ohne Beetstart, für die ein Monat wählbar ist.
@@ -749,20 +804,31 @@ class FruchtfolgeTabelleView(QWidget):
 
     def _offene_editoren_setzen(self) -> None:
         """Öffnet in jeder Zeile den Editor (Dropdown bzw. Zellen-Editor) in der ersten unausgefüllten Zelle.
-        Ein offener Editor bleibt, solange seine Zelle das Ziel ist; das Dropdown der einfachen Tabelle wird
+        Ein offener Editor bleibt, solange seine Zelle das Ziel ist oder dort gearbeitet wird; das Dropdown der einfachen Tabelle wird
         bei jeder Änderung der Zeile neu gebaut, damit seine Vorschläge stimmen."""
         modus = self.modus()
         self._offene = [e for e in self._offene if e[0].isValid()]  # gelöschte Zeilen
         for zeile in range(self.tabelle.rowCount()):
             ziel = self._ziel_spalte(zeile)
             texte = self.zeile_texte(zeile)
-            eintrag = next((e for e in self._offene if e[0].row() == zeile), None)
+            bleibt = self._bleibt_offen(zeile)
+            eintrag = None
             hier_gearbeitet = False
-            if eintrag is not None and (ziel != eintrag[0].column() or eintrag[1] != modus
-                                        or (modus == EINFACH and eintrag[2] != texte)):
-                hier_gearbeitet = self._hat_fokus(eintrag[0])
-                self._editor_schliessen(eintrag)
-                eintrag = None
+            for offen in [e for e in self._offene if e[0].row() == zeile]:
+                spalte = offen[0].column()
+                if (spalte not in (ziel, bleibt) or offen[1] != modus or (modus == EINFACH and offen[2] != texte)):
+                    hier_gearbeitet = hier_gearbeitet or self._hat_fokus(offen[0])
+                    self._editor_schliessen(offen)
+                    continue
+                if spalte == ziel:
+                    eintrag = offen
+                else:
+                    hier_gearbeitet = hier_gearbeitet or self._hat_fokus(offen[0])
+                if offen[2] != texte:  # Zeile geändert: Vorschläge neu berechnen
+                    for zelle, editor in self._zellen_editoren:
+                        if zelle == offen[0] and not sip.isdeleted(editor):
+                            editor.aktualisieren()
+                offen[2] = texte
             if eintrag is None and ziel is not None:
                 item = self.tabelle.item(zeile, ziel)
                 # Ist die Zelle gerade per Doppelklick offen, würde Qt diesen Editor zum dauerhaften machen und
@@ -773,12 +839,13 @@ class FruchtfolgeTabelleView(QWidget):
                     self._offene.append([QPersistentModelIndex(self.tabelle.indexFromItem(item)), modus, texte])
                     if hier_gearbeitet:  # die nächste Saison kann außerhalb des Fensters liegen
                         self.tabelle.scrollToItem(item)
-            elif eintrag is not None:
-                if eintrag[2] != texte:  # andere Saison der Zeile geändert: Vorschläge neu berechnen
-                    for zelle, editor in self._zellen_editoren:
-                        if zelle == eintrag[0] and not sip.isdeleted(editor):
-                            editor.aktualisieren()
-                eintrag[2] = texte
+
+    def _bleibt_offen(self, zeile: int) -> int | None:
+        """Spalte der Zelle, in der gerade gearbeitet wird, auch wenn sie schon ausgefüllt ist."""
+        zelle = self._in_arbeit
+        if zelle is not None and zelle.isValid() and zelle.row() == zeile and self.text(zeile, zelle.column()).strip():
+            return zelle.column()
+        return None
 
     def _hat_fokus(self, zelle: QPersistentModelIndex) -> bool:
         """Arbeitet der Nutzer gerade im Editor dieser Zelle?"""
@@ -856,7 +923,10 @@ class FruchtfolgeTabelleView(QWidget):
     def saison_titel(self, saison: int) -> str:
         """Beschriftung der Saison-Spalte (Saison 1 oder Jahreszahl)."""
         kopf = self.tabelle.horizontalHeaderItem(START_SPALTE + saison)
-        return kopf.text() if kopf else f"Saison {saison + 1}"
+        if kopf:
+            return kopf.text()
+        return str(self.startjahr.value() + saison) if self.beschriftung_box.currentIndex() == 1 \
+            else f"Saison {saison + 1}"
 
     def hervorhebung_setzen(self, name: str | None) -> None:
         """Markiert alle Zellen mit dieser Pflanze farbig (None schaltet die Markierung aus)."""
@@ -1013,6 +1083,22 @@ class FruchtfolgeTabelleView(QWidget):
         if spalte >= START_SPALTE:
             self._zeilenhoehe_anpassen(zeile)
         self.inhalt_geaendert.emit()
+
+    def setze_ueberhang(self, zeile: int, spalte: int, oben: list[str], unten: list[str]) -> None:
+        """Kulturen, die aus der Vorsaison noch stehen (oben) oder in die nächste überwintern (unten)."""
+        item = self.tabelle.item(zeile, spalte)
+        if item is None or (item.data(ROLLE_UEBERHANG) or ([], [])) == (oben, unten):
+            return
+        self._gesperrt = True
+        item.setData(ROLLE_UEBERHANG, (oben, unten))
+        self._gesperrt = False
+        self._zeilenhoehe_anpassen(zeile)
+
+    def arbeitszelle(self) -> tuple[int, int]:
+        """Zelle, an der gerade gearbeitet wird: im offenen Editor, sonst die markierte."""
+        if self._in_arbeit is not None and self._in_arbeit.isValid():
+            return self._in_arbeit.row(), self._in_arbeit.column()
+        return self.aktuelle_zelle()
 
     def markiere(self, zeile: int, spalte: int, stufe: str, tooltip: str = "") -> None:
         """stufe: 'normal', 'nicht_empfohlen', 'fuellung' oder 'unvollstaendig'."""

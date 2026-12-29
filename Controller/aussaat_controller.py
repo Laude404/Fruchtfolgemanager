@@ -1,13 +1,14 @@
-"""Zeigt die Kulturen der markierten Zelle der Fruchtfolgetabelle in der Aussaattabelle (nur Anzeige).
+"""Zeigt die Kulturen der markierten Zelle der Fruchtfolgetabelle in der Aussaattabelle.
 
 Die Kulturen stehen als Text in der Zelle (models.kulturfolge). Bearbeitet werden sie im
-Zellen-Editor der Fruchtfolgetabelle (Controller.kulturen_controller).
+Zellen-Editor der Fruchtfolgetabelle (Controller.kulturen_controller). Hier wird nur die Erntedauer
+(bzw. Standdauer) für dieses Beet eingestellt.
 """
 from __future__ import annotations
 
 from PyQt6.QtCore import QTimer
 
-from models.kulturdaten import MONATE, PFLANZUNG, monatsfarben, monatsname
+from models.kulturdaten import IM_BEET, MAX_JAHRE, MONATE, PFLANZUNG, Kulturdaten, monatsfarben, monatsname
 from models.kulturfolge import Kultur, zelle_lesen
 from models.pflanzendaten import GRUENDUENGUNG, Pflanzendaten
 from Views.aussaattabelle_view import AussaattabelleView, KulturZeile
@@ -17,7 +18,7 @@ FUELLUNG = GRUENDUENGUNG  # wie im Tabellen-Controller: aufgefüllte Zelle ohne 
 
 
 class AussaatController:
-    def __init__(self, daten: Pflanzendaten, tabellen_controller):
+    def __init__(self, daten: Pflanzendaten, tabellen_controller, kulturen_controller):
         self.daten = daten
         self.tc = tabellen_controller
         self.tabelle = tabellen_controller.view
@@ -25,6 +26,9 @@ class AussaatController:
         self.view = AussaattabelleView()
         self.view.setVisible(self.tabelle.ist_komplex())
 
+        self._zelle = (-1, -1)  # angezeigte Zelle, dahin gehen Eingaben der Erntedauer
+        self.view.dauer_geaendert.connect(
+            lambda k, wert: kulturen_controller.dauer_gewaehlt(*self._zelle, k, wert))
         self._timer = QTimer()
         self._timer.setSingleShot(True)
         self._timer.setInterval(0)
@@ -40,7 +44,7 @@ class AussaatController:
     def aktualisieren(self) -> None:
         if not self.tabelle.ist_komplex():
             return
-        zeile, spalte = self.tabelle.aktuelle_zelle()
+        zeile, spalte = self._zelle = self.tabelle.arbeitszelle()
         if zeile < 0 or spalte < START_SPALTE:
             self.view.zeige_leer("Bitte eine Saison-Zelle in der Fruchtfolgetabelle markieren.")
             return
@@ -54,13 +58,15 @@ class AussaatController:
         if not kulturen:
             self.view.zeige_leer(f"{titel}: noch leer. Doppelklick auf die Zelle, um die Pflanze zu wählen.")
             return
-        aufbauart = self.tabelle.aufbauart_der_zeile(zeile)
-        pruefungen = self.regeln.pruefe_zeile(aufbauart, self.tc.saisons(zeile))[s]
+        pruefungen = self.regeln.pruefe_zeile(self.tc.saisons(zeile))[s]
         self.view.zeige(titel, [self._kultur_zeile(kultur, pruefungen[k] if k < len(pruefungen) else None,
                                                    kulturen[k + 1] if k + 1 < len(kulturen) else None)
                                 for k, kultur in enumerate(kulturen)])
 
     def _kultur_zeile(self, kultur: Kultur, pruefung, naechste: Kultur | None = None) -> KulturZeile:
+        if kultur.fortsetzung:
+            return KulturZeile(kultur.name, "Vorjahr", {monat: IM_BEET for monat in range(1, 13)},
+                               "Mehrjährig, steht noch aus einer früheren Saison. Die Standdauer stellst du dort ein")
         warnung = "\n- ".join(pruefung.gruende) if pruefung is not None and pruefung.gruende else ""
         if kultur.monat is None:
             beetstart = "–"
@@ -90,9 +96,12 @@ class AussaatController:
                 hinweise.append(f"vor {naechste.name} ({monatsname(naechste.monat)}) einarbeiten")
             elif z.bekannt:
                 ernte = monatsname(z.ernte_von)
-                if z.ernte_bis != z.ernte_von:
-                    ernte += f" bis {monatsname(z.ernte_bis)}"
+                spaetestens = z.ernte_bis if pflanze.ist_gruenduengung else min(z.ernte_bis, z.ende)
+                if spaetestens != z.ernte_von:
+                    ernte += f" bis {monatsname(spaetestens)}"
                 hinweise.append(f"{'Blühbeginn' if pflanze.ist_gruenduengung else 'Erntebeginn'} {ernte}")
+                if not pflanze.ist_gruenduengung and daten.ernte is not None and not daten.mehrjaehrig:
+                    hinweise.append(f"Beet frei ab {monatsname(z.frei)}")
         elif daten is not None and daten.dauer:
             hinweise.append("Beetstart-Monat in der Zelle wählen")
         if kultur.vorjahr:
@@ -103,4 +112,17 @@ class AussaatController:
             hinweise += pruefung.hinweise
         return KulturZeile(
             name=pflanze.name, beetstart=beetstart, farben=farben, hinweis=", ".join(hinweise),
-            quelle=f"Quelle: {daten.hinweis}" if daten and daten.hinweis else "", warnung=warnung)
+            quelle=f"Quelle: {daten.hinweis}" if daten and daten.hinweis else "", warnung=warnung,
+            **self._dauer(kultur, daten))
+
+    @staticmethod
+    def _dauer(kultur: Kultur, daten: Kulturdaten | None) -> dict:
+        """Angaben für das Feld „Ernte“, leer wenn es für die Kultur nichts einzustellen gibt."""
+        if daten is None or daten.ernte is None or kultur.monat not in daten.dauer:
+            return {}
+        if daten.mehrjaehrig:
+            return {"dauer": kultur.jahre or daten.ernte.jahre, "dauer_max": MAX_JAHRE, "dauer_jahre": True,
+                    "dauer_vorgabe": daten.ernte.jahre}
+        vorgabe = daten.erntewochen(kultur.monat)
+        return {"dauer": kultur.ernte or vorgabe, "dauer_max": daten.max_erntewochen(kultur.monat),
+                "dauer_vorgabe": vorgabe}

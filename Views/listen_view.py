@@ -42,7 +42,9 @@ SP_BEZUG = 3
 SP_ANZUCHT = 4
 SP_JAN = 5
 SP_UEBERWINTERUNG = SP_JAN + 12
-SP_QUELLE = SP_UEBERWINTERUNG + 1
+SP_ERNTE = SP_UEBERWINTERUNG + 1
+SP_ERNTE_BIS = SP_ERNTE + 1
+SP_QUELLE = SP_ERNTE_BIS + 1
 SP_REIHE = SP_QUELLE + 1
 SP_ABSTAND = SP_REIHE + 1
 SP_TIEFE = SP_ABSTAND + 1
@@ -50,6 +52,7 @@ SP_SAATMENGE = SP_TIEFE + 1
 SP_ANBAU_HINWEIS = SP_SAATMENGE + 1
 
 KOPF = ["Name", "Familie", "Zehrertyp", "Bezug", "Anzucht\n(Tage)", *MONATE, "Über-\nwinterung",
+        "Ernte\n(Wochen)", "Ernte\nbis",
         "Quelle\n(Kulturdaten)", "Reihen-\nabstand (cm)", "Abstand in\nder Reihe (cm)", "Saattiefe\n(cm)",
         "Saatmenge\n(g/m²)", "Hinweis\n(Anbaudaten)"]
 
@@ -68,7 +71,9 @@ GRUPPEN_TOOLTIP = {
     GRUPPE_ZEHRERTYP: "Stark-, Mittelstark-, Schwachzehrer oder Gründüngung",
     GRUPPE_KULTUR: "Bezug (Pflanzung/Saat), Anzucht, Tage bis Erntebeginn je Beetstart-Monat, Überwinterung.\n"
                    "Monatsspalte: Tage von Pflanzung bzw. Saat bis Erntebeginn (z. B. 60-70). Leer = kein Beetstart.\n"
-                   "Überwinterung: Beetstart-Monate, deren Kultur ins Folgejahr reicht (z. B. 6,7,8).",
+                   "Überwinterung: Beetstart-Monate, deren Kultur ins Folgejahr reicht (z. B. 6,7,8).\n"
+                   "Ernte: Wochen vom Erntebeginn, bis das Beet frei ist. Mehrjährige Pflanzen: Standdauer, z. B. 2 J.\n"
+                   "Ernte bis: Monat, in dem die Ernte spätestens endet (Frost).",
     GRUPPE_ANBAU: "Reihenabstand, Abstand in der Reihe, Saattiefe (cm) und Saatmenge (g/m², nur bei Saat).\n"
                   "Spannen wie 25-30 sind erlaubt. Die Saisonplanung nimmt den kleineren Wert,\n"
                   "dort lässt sich ein Wert in der Spanne wählen.",
@@ -79,6 +84,8 @@ STANDARD_SICHTBAR = {GRUPPE_FAMILIE, GRUPPE_ZEHRERTYP, GRUPPE_ANBAU}
 FELD_BEZUG = "kultur:bezug"
 FELD_ANZUCHT = "kultur:anzucht"
 FELD_UEBERWINTERUNG = "kultur:ueberwinterung"
+FELD_ERNTE = "kultur:ernte"
+FELD_ERNTE_BIS = "kultur:ernte_bis"
 FELD_QUELLE = "kultur:hinweis"
 # Monatsspalten melden "kultur:monat:1" bis "kultur:monat:12"
 FELD_ANBAU = {SP_REIHE: "anbau:reihenabstand", SP_ABSTAND: "anbau:abstand", SP_TIEFE: "anbau:saattiefe",
@@ -99,6 +106,9 @@ class PflanzenZeile:
     anzucht: str = ""
     monate: dict[int, str] = field(default_factory=dict)  # Monat -> "60-70"
     ueberwinterung: str = ""
+    ernte: str = ""        # "3" (Wochen) oder "2 J" (Jahre)
+    ernte_tipp: str = ""
+    ernte_bis: str = ""    # Monatsname
     quelle: str = ""
     hat_kulturdaten: bool = False
     anbau: dict[int, str] = field(default_factory=dict)   # Spalte -> Text
@@ -114,6 +124,10 @@ def feld_der_spalte(spalte: int) -> str | None:
         return f"kultur:monat:{spalte - SP_JAN + 1}"
     if spalte == SP_UEBERWINTERUNG:
         return FELD_UEBERWINTERUNG
+    if spalte == SP_ERNTE:
+        return FELD_ERNTE
+    if spalte == SP_ERNTE_BIS:
+        return FELD_ERNTE_BIS
     if spalte == SP_QUELLE:
         return FELD_QUELLE
     return FELD_ANBAU.get(spalte)
@@ -247,7 +261,7 @@ class PflanzenlisteView(QWidget):
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
         kopf.setMinimumSectionSize(40)
         breiten = {SP_NAME: 140, SP_FAMILIE: 150, SP_ZEHRERTYP: 130, SP_BEZUG: 85, SP_ANZUCHT: 70,
-                   SP_UEBERWINTERUNG: 80, SP_QUELLE: 220, SP_REIHE: 100, SP_ABSTAND: 110, SP_TIEFE: 80,
+                   SP_UEBERWINTERUNG: 80, SP_ERNTE: 75, SP_ERNTE_BIS: 60, SP_QUELLE: 220, SP_REIHE: 100, SP_ABSTAND: 110, SP_TIEFE: 80,
                    SP_SAATMENGE: 90, SP_ANBAU_HINWEIS: 260}
         for spalte, breite in breiten.items():
             kopf.resizeSection(spalte, breite)
@@ -363,6 +377,8 @@ class PflanzenlisteView(QWidget):
                     item.setBackground(QBrush(farbe(FARBE_MONAT)))
             self._setze(z, SP_UEBERWINTERUNG, daten.ueberwinterung,
                         "Beetstart-Monate (Zahlen), deren Kultur ins Folgejahr reicht")
+            self._setze(z, SP_ERNTE, daten.ernte, daten.ernte_tipp)
+            self._setze(z, SP_ERNTE_BIS, daten.ernte_bis, "Spätestens Ende dieses Monats ist das Beet geräumt")
             self._setze(z, SP_QUELLE, daten.quelle, daten.quelle)
             tooltips = {SP_REIHE: "Reihenabstand in cm, z. B. 25-30", SP_ABSTAND: "Abstand in der Reihe in cm",
                         SP_TIEFE: "Saattiefe in cm (bei Pflanzung: Anzucht)",

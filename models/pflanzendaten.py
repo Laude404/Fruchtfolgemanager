@@ -4,7 +4,7 @@ Tabellen:
 - gemuese:                  Pflanze, Pflanzenfamilie, Zehrertyp
 - pflanzenfamilien_regeln:  Regelwerk, Familie, erlaubte Nachfolger (JSON-Liste)
 - zehrerzyklus:             Name der Aufbauart, Abfolge der Zehrertypen (JSON-Liste)
-- kulturdaten, kulturdauer: Kulturdauer und Beetstart-Monate (siehe models/kulturdaten.py)
+- kulturdaten, kulturdauer, erntedauer: Kulturdauer, Beetstart-Monate und Erntedauer (siehe models/kulturdaten.py)
 - anbaudaten:               Abstände, Saattiefe, Saatmenge (siehe models/anbaudaten.py)
 - mischkultur:              Mischfrüchte je Hauptfrucht, nur lesen (siehe models/mischkultur.py)
 """

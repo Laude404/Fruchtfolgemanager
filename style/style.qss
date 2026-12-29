@@ -226,6 +226,7 @@ QLabel#farbe_anzucht { background-color: @anzucht; }
 QLabel#farbe_beetstart { background-color: @beetstart; }
 QLabel#farbe_im_beet { background-color: @im_beet; }
 QLabel#farbe_ernte { background-color: @ernte; }
+QLabel#farbe_ernte_hell { background-color: @ernte_hell; }
 QLabel#farbe_waehlbar { background-color: @zweit_leise; border: 1px solid @g2; }
 QLabel#farbe_gewaehlt { background-color: @zweit_flaeche; }
 QLabel#farbe_fehlt { background-color: @warn_flaeche; }
@@ -573,4 +574,24 @@ QFrame#kulturen_editor QPushButton {
     margin: 0px;
     min-width: 0px;
     padding: 2px @abstand_mittel;
+}
+/* Fertige Kultur: steht als Text da, ein Klick öffnet sie zum Ändern */
+QFrame#kulturen_editor QPushButton#kulturen_text {
+    padding: 2px @abstand_klein;
+    min-height: 20px;
+    text-align: left;
+    font-weight: 400;
+    color: @g4;
+    background-color: transparent;
+    border: 1px solid transparent;
+    border-radius: @radius_feld;
+}
+QFrame#kulturen_editor QPushButton#kulturen_text:hover {
+    border-color: @primaer;
+}
+QFrame#kulturen_editor QPushButton#kulturen_text:focus {
+    text-decoration: underline;
+}
+QFrame#kulturen_editor QPushButton#kulturen_text[warnung="true"] {
+    background-color: @warn_flaeche;
 }

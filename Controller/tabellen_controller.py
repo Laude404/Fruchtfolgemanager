@@ -27,7 +27,7 @@ class FruchtfolgeTabellenController:
         self.daten = daten
         self.fenster = fenster
         self.regeln = Fruchtfolgeregeln(daten)
-        self.komplexe_regeln = KomplexeRegeln(daten, self.regeln)
+        self.komplexe_regeln = KomplexeRegeln(daten)
         self.mischfrucht_regeln = MischfruchtRegeln(daten)
         self.view = FruchtfolgeTabelleView(
             aufbauarten=dict(daten.aufbauarten),
@@ -38,7 +38,12 @@ class FruchtfolgeTabellenController:
         )
         self.view.zelle_eingegeben.connect(self.zelle_eingegeben)
         self.view.aufbauart_geaendert.connect(self._aufbauart_geaendert)
+        self.komplexe_regeln.saison_titel = self.view.saison_titel
         self.view.saisons_geaendert.connect(lambda _anzahl: self.saisons_pruefen())
+        # Die Hinweise nennen Saisons und prüfen, ob die Folge wieder von vorn beginnen kann
+        for signal in (self.view.saisons_geaendert, self.view.beschriftung_box.currentIndexChanged,
+                       self.view.startjahr.valueChanged):
+            signal.connect(lambda _wert: self.alle_zeilen_pruefen() if self.view.ist_komplex() else None)
         self.view.beet_hinzufuegen.connect(lambda aufbauart: self.beet_hinzufuegen(aufbauart))
         self.view.beet_entfernen.connect(self.beet_entfernen)
         self.view.fuellen_gewuenscht.connect(self.leere_zellen_fuellen)
@@ -74,17 +79,14 @@ class FruchtfolgeTabellenController:
         return bool(self.view.text(zeile, spalte).strip())
 
     def _folgende_ausgefuellt(self, zeile: int, spalte: int) -> bool:
-        return any(
-            self._ausgefuellt(zeile, s)
-            for s in range(spalte + 1, START_SPALTE + self.view.saisonanzahl())
-        )
+        """Mehrjährige Pflanzen, die nur noch dastehen, zählen nicht: Sie verschwinden mit ihrer ersten Saison."""
+        saisons = self.saisons(zeile)[spalte - START_SPALTE + 1:]
+        return any(not kultur.fortsetzung for saison in saisons for kultur in saison)
 
     def vorschlaege(self, zeile: int, spalte: int) -> list[str]:
-        aufbauart = self.view.aufbauart_der_zeile(zeile)
         if self.view.ist_komplex():
-            # zusätzlich Anbaupausen über alle Kulturen der Vorsaisons
-            kandidaten = self.komplexe_regeln.kandidaten(aufbauart, self.saisons(zeile), spalte - START_SPALTE, 0)
-            return [p.name for p in kandidaten]
+            return [p.name for p in self.komplexe_regeln.kandidaten(self.saisons(zeile), spalte - START_SPALTE, 0)]
+        aufbauart = self.view.aufbauart_der_zeile(zeile)
         s, saisons = spalte - START_SPALTE, self.saisons(zeile)
         return [p.name for p in self.regeln.empfehlungen(aufbauart, self._zeile(zeile), s)
                 if not self.mischfrucht_regeln.rueckblick(saisons, s, p, nur_mischfruechte=True)]
@@ -137,9 +139,8 @@ class FruchtfolgeTabellenController:
 
     def zeile_pruefen(self, zeile: int) -> None:
         """Prüft die ganze Zeile nach ihrer Aufbauart und markiert nicht empfohlene Glieder."""
-        aufbauart = self.view.aufbauart_der_zeile(zeile)
         if self.view.ist_komplex():
-            self._zeile_pruefen_komplex(zeile, aufbauart)
+            self._zeile_pruefen_komplex(zeile)
             return
         saisons = self.saisons(zeile)
         for index, (haupt, misch) in enumerate(self.gruende_der_zeile(zeile)):
@@ -169,10 +170,16 @@ class FruchtfolgeTabellenController:
         titel = f"{kultur.name} mit Mischfrucht {kultur.misch}"
         return f"{titel}\n{beschreibung(eintrag)}" if eintrag else titel
 
-    def _zeile_pruefen_komplex(self, zeile: int, aufbauart: str) -> None:
+    def _zeile_pruefen_komplex(self, zeile: int) -> None:
         """Wie zeile_pruefen, aber für jede Kultur der Saison, mit Anbaupausen und Zeitfolge."""
-        saisons = self.saisons(zeile)
-        for index, pruefungen in enumerate(self.komplexe_regeln.pruefe_zeile(aufbauart, saisons)):
+        vorher = self.saisons(zeile)
+        saisons = self.komplexe_regeln.mit_fortsetzungen(vorher)
+        for index, (alt, neu) in enumerate(zip(vorher, saisons)):
+            if alt != neu:
+                self.view.setze_text(zeile, START_SPALTE + index, zelle_schreiben(neu))
+        for index, ueberhang in enumerate(self.komplexe_regeln.ueberhaenge(saisons)):
+            self.view.setze_ueberhang(zeile, START_SPALTE + index, ueberhang.oben, ueberhang.unten)
+        for index, pruefungen in enumerate(self.komplexe_regeln.pruefe_zeile(saisons)):
             spalte = index + START_SPALTE
             if self.view.text(zeile, spalte) == FUELLUNG:
                 self.view.markiere(zeile, spalte, "fuellung", "Aufgefüllt mit Gründüngung")
