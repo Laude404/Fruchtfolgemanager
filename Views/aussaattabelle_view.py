@@ -190,5 +190,6 @@ class AussaattabelleView(QWidget):
         feld.setSuffix(f" {einheit[0] if zeile.dauer == 1 else einheit[1]}")
         feld.setToolTip(("Standdauer: So viele Jahre steht die Pflanze auf dem Beet.\n" if zeile.dauer_jahre else
                          "Erntedauer: So lange erntest du, danach ist das Beet frei.\n")
-                        + f"Pflanzenliste: {zeile.dauer_vorgabe}, möglich sind 1 bis {zeile.dauer_max} {einheit[1]}.\n"
+                        + f"Empfehlung: {zeile.dauer_vorgabe} {einheit[0] if zeile.dauer_vorgabe == 1 else einheit[1]}. "
+                        f"Du kannst frei wählen (1 bis {zeile.dauer_max}).\n"
                         "Gilt nur für dieses Beet. Die Vorgabe für alle Beete steht in der Pflanzenliste.")

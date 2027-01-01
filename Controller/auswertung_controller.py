@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 from PyQt6.QtCore import QTimer
+from PyQt6.QtWidgets import QMessageBox
 
 from models.anbaudaten import zahl_text
 from models.humus import (
@@ -44,6 +45,7 @@ class AuswertungController:
         self.view.beet_gewaehlt.connect(self.beet_zeigen)
         self.view.liter_geaendert.connect(self._liter_geaendert)
         self.view.plan_eintragen.connect(self._plan_eintragen)
+        self.view.alle_ausgleichen.connect(self.alle_ausgleichen)
         self.view.regel_gewuenscht.connect(self.tabelle.regel_gewuenscht)
 
     def beet_zeigen(self, zeile: int) -> None:
@@ -54,6 +56,7 @@ class AuswertungController:
     def _liter_geaendert(self, saison: int, liter: float) -> None:
         if self._beet >= self.tabelle.zeilenanzahl():
             return
+        self.view.zeige_ergebnis("")
         alle = self.tabelle.kompost(self._beet)
         alle[saison] = round(liter, 1)
         self.tc.kompost_setzen(self._beet, alle)
@@ -61,12 +64,52 @@ class AuswertungController:
     def _plan_eintragen(self) -> None:
         if self._beet >= self.tabelle.zeilenanzahl():
             return
-        plan = self.tc.humus.kompostplan(self.tc.humusbilanz(self._beet)).liter
-        self.tc.kompost_setzen(self._beet, plan + [0.0] * (self.tabelle.saisonanzahl() - len(plan)))
+        self.view.zeige_ergebnis("")
+        self._kompost_setzen(self._beet, self.tc.humus.kompostplan(self.tc.humusbilanz(self._beet)).liter)
+
+    def _kompost_setzen(self, zeile: int, plan: list[float]) -> None:
+        self.tc.kompost_setzen(zeile, plan + [0.0] * (self.tabelle.saisonanzahl() - len(plan)))
+
+    def alle_ausgleichen(self) -> None:
+        """Kompost-Vorschlag für alle Beete, die Humus verlieren oder zu viel Kompost bekommen. Ausgeglichene
+        Beete bleiben, wie sie sind."""
+        plaene, eigene, zu_wenig, zu_kurz = {}, [], [], []
+        for z in range(self.tabelle.zeilenanzahl()):
+            b, name = self.tc.humusbilanz(z), self.tabelle.text(z, SPALTE_BEET)
+            if not b.aussagekraeftig:
+                zu_kurz.append(name)
+                continue
+            liter = [j.liter for j in b.jahre]
+            if b.je_jahr >= 0 and not (b.stufe is STUFEN[-1] and any(liter)):
+                continue
+            plan = self.tc.humus.kompostplan(b)
+            if not plan.reicht:
+                zu_wenig.append(name)
+            if plan.liter != liter:
+                plaene[z] = plan.liter
+                if any(liter):
+                    eigene.append(name)
+        if eigene and QMessageBox.question(
+                self.view.window(), "Kompost ersetzen",
+                f"Für {', '.join(eigene)} ist schon Kompost eingetragen. Soll er durch den Vorschlag ersetzt werden?"
+        ) != QMessageBox.StandardButton.Yes:
+            plaene = {z: plan for z, plan in plaene.items() if self.tabelle.text(z, SPALTE_BEET) not in eigene}
+        for z, plan in plaene.items():
+            self._kompost_setzen(z, plan)
+        teile = [f"Kompost eingetragen bei {len(plaene)} {'Beet' if len(plaene) == 1 else 'Beeten'}." if plaene
+                 else "Kein Beet geändert."]
+        if zu_wenig:
+            teile.append(f"Kompost allein reicht nicht bei: {', '.join(zu_wenig)}. Plane dort mehr Gründüngung oder "
+                         "weniger Starkzehrer ein.")
+        if zu_kurz:
+            teile.append(f"Noch ohne Bewertung (weniger als {MIN_SAISONS} Saisons): {', '.join(zu_kurz)}.")
+        self.aktualisieren()
+        self.view.zeige_ergebnis(" ".join(teile))
 
     # --- Anzeige ---------------------------------------------------------------------
     def aktualisieren(self) -> None:
         bilanzen = [self.tc.humusbilanz(z) for z in range(self.tabelle.zeilenanzahl())]
+        self.view.btn_alle.setEnabled(any(b.aussagekraeftig for b in bilanzen))
         self._beet = min(max(0, self._beet), max(0, len(bilanzen) - 1))
         self.view.zeige_beete([self._zeile(z, b) for z, b in enumerate(bilanzen)], self._beet,
                               self.bc.namen[self.bc.aktiv])

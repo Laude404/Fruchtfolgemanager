@@ -140,13 +140,14 @@ class KulturenController:
 
     def _ueberwinterung_pruefen(self, zeile: int, spalte: int, k: int) -> None:
         """Reicht eine weitere Kultur (nicht die erste) ins Folgejahr, wird sie das erste Glied der
-        nächsten Saison (Entscheidung 2026-11-26). Die erste Kultur bleibt in ihrer Saison."""
+        nächsten Saison (Entscheidung 2026-11-26). Die erste Kultur bleibt in ihrer Saison, ebenso eine
+        mehrjährige Pflanze: Sie steht in der Saison ihrer Pflanzung und als Fortsetzung in den folgenden."""
         if k == 0:
             return
         kulturen = self._kulturen(zeile, spalte)
         kultur = kulturen[k]
         daten = self.daten.kulturdaten_von(kultur.name)
-        if daten is None or kultur.monat not in daten.ueberwinterung:
+        if daten is None or daten.mehrjaehrig or kultur.monat not in daten.ueberwinterung:
             return
         naechste_spalte = spalte + 1
         if naechste_spalte >= START_SPALTE + self.tabelle.saisonanzahl():

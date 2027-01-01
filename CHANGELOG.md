@@ -1,5 +1,25 @@
 # Änderungen
 
+## 0.1.5 (Testversion)
+Verbesserungen aus dem Selbsttest: besserer Überblick über die angebauten Pflanzen, mehrjährige Pflanzen und die Pflanzenliste.
+
+**Pflanzen-ToDo**
+- „Alle aus der Tabelle übernehmen“ trägt alle Pflanzen des Tabellenblatts mit einem Klick in die Liste ein
+- In der Saisonplanung zeigt das ToDo alle Pflanzen der gewählten Saison, jede einmal, mit der Menge aller Beete zusammen. Ein Klick zeigt die Beete und markiert die Pflanze in der Saisonplanung
+
+**Mehrjährige Pflanzen**
+- Sie stehen in der Saison, in der du sie pflanzt, und rutschen nicht mehr in die nächste
+- „Fruchtfolgeglieder versetzt anlegen“ und Verschieben tragen sie auch über den Wechsel von der letzten zur ersten Saison ein. Ist dort schon etwas anderes geplant, gibt es einen Hinweis
+
+**Pflanzenliste**
+- Strg+C und Strg+V, auch für mehrere Zellen und aus einer Tabellenkalkulation
+- Die Erntedauer ist frei einstellbar, in der Pflanzenliste und je Beet. Der bisherige Wert ist nur noch die Empfehlung
+- „Ernte bis“ und die Pflanzenfamilie werden aus einer Liste gewählt
+- 13 neue Pflanzenfamilien, zum Beispiel Rosengewächse, Lippenblütler und Spargelgewächse
+
+**Auswertung**
+- „Alle Beete ausgleichen“ berechnet den Kompost für alle Beete auf einmal
+
 ## 0.1.4 (Testversion)
 Die App wertet den Humus aus, in der einfachen und der komplexen Tabelle.
 

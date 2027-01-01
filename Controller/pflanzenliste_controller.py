@@ -29,6 +29,7 @@ FELD_UEBERWINTERUNG = "ueberwinterung"
 FELD_ERNTE = "ernte"
 FELD_ERNTE_BIS = "ernte_bis"
 FELD_HINWEIS = "hinweis"
+MAX_MELDUNGEN = 8  # so viele Fehler nennt die Meldung nach dem Einfügen
 
 
 def neue_kulturdaten(alt: kd.Kulturdaten, feld: str, text: str) -> kd.Kulturdaten:
@@ -46,9 +47,8 @@ def neue_kulturdaten(alt: kd.Kulturdaten, feld: str, text: str) -> kd.Kulturdate
     if feld == FELD_ERNTE:
         return replace(alt, ernte=kd.ernte_lesen(text, alt.ernte))
     if feld == FELD_ERNTE_BIS:
-        if alt.ernte is None:
-            raise ValueError("Bitte zuerst die Erntedauer eintragen.")
-        return replace(alt, ernte=replace(alt.ernte, bis_monat=kd.monat_lesen(text)))
+        ernte = replace(alt.ernte or kd.Ernte(), bis_monat=kd.monat_lesen(text))
+        return replace(alt, ernte=None if ernte == kd.Ernte() else ernte)
     if feld == FELD_HINWEIS:
         return replace(alt, hinweis=text.replace(";", ","))
     if feld.startswith("monat:"):
@@ -76,10 +76,11 @@ class PflanzenlisteController:
         self.fenster = fenster
         self.verwendet_in = verwendet_in or (lambda _name: [])  # Beete, in denen eine Pflanze steht
         self.nach_aenderung = nach_aenderung or (lambda: None)  # Fruchtfolge- und Aussaattabelle neu prüfen
-        self.view = PflanzenlisteView()
+        self.view = PflanzenlisteView(familien=lambda: daten.familien)
         self.view.neue_pflanze_gewuenscht.connect(self.neue_pflanze)
         self.view.loeschen_gewuenscht.connect(self.pflanze_loeschen)
         self.view.wert_geaendert.connect(self.wert_geaendert)
+        self.view.werte_eingefuegt.connect(self.werte_eingefuegt)
         self.aktualisieren()
 
     def aktualisieren(self) -> None:
@@ -119,28 +120,49 @@ class PflanzenlisteController:
             return "Mehrjährig: So viele Jahre steht die Pflanze auf dem Beet"
         if daten.ernte.wochen is None:
             return "Leer: Die Tage bis Erntebeginn reichen hier schon bis zum Ende der Ernte"
-        grenze = f" Belegt sind höchstens {daten.ernte.max_wochen} Wochen." if daten.ernte.max_wochen else ""
-        return f"Wochen vom Erntebeginn, bis das Beet frei ist.{grenze}\nJe Beet änderbar in der Aussaattabelle."
+        ueblich = f" Üblich sind höchstens {daten.ernte.max_wochen}." if daten.ernte.max_wochen else ""
+        ende = (f"\nSpätestens Ende {kd.MONATE[daten.ernte.bis_monat - 1]} ist Schluss (Spalte „Ernte bis“)."
+                if daten.ernte.bis_monat else "")
+        return (f"Wochen vom Erntebeginn, bis das Beet frei ist. Frei einstellbar.{ueblich}{ende}\n"
+                "Je Beet änderbar in der Aussaattabelle.")
 
     def wert_geaendert(self, pflanze: str, feld: str, text: str) -> None:
         """Eingabe in eine Zelle: prüfen und speichern, bei Fehler Hinweis und alter Wert."""
-        gruppe, _, feld = feld.partition(":")
-        try:
-            if gruppe == "humus":
-                self.daten.speichere_humuswert(pflanze, hw.wert_lesen(text))
-            elif gruppe == "kultur":
-                alt = self.daten.kulturdaten_von(pflanze) or kd.Kulturdaten(pflanze=pflanze)
-                self.daten.speichere_kulturdaten(neue_kulturdaten(alt, feld, text))
-            else:
-                alt = self.daten.anbaudaten_von(pflanze) or ad.Anbaudaten(pflanze=pflanze)
-                self.daten.speichere_anbaudaten(ad.neue_anbaudaten(alt, feld, text))
-        except (ValueError, sqlite3.Error) as fehler:
-            meldung = str(fehler)
-            QTimer.singleShot(0, lambda: QMessageBox.warning(
-                self.fenster, "Wert nicht gespeichert", f"{pflanze}: {meldung}"))
+        self._eintragen([(pflanze, feld, text)])
+
+    def werte_eingefuegt(self, werte: list[tuple[str, str, str]]) -> None:
+        """Mehrere Zellen auf einmal (Strg+V): Was nicht passt, bleibt wie es war, eine Meldung nennt es."""
+        self._eintragen(werte)
+
+    def _eintragen(self, werte: list[tuple[str, str, str]]) -> None:
+        fehler_texte = []
+        for pflanze, feld, text in werte:
+            try:
+                self._speichern(pflanze, feld, text)
+            except (ValueError, sqlite3.Error) as fehler:
+                fehler_texte.append(f"{pflanze}: {fehler}")
+        if fehler_texte:
+            rest = len(fehler_texte) - MAX_MELDUNGEN
+            meldung = "\n".join(fehler_texte[:MAX_MELDUNGEN]) + (f"\nund {rest} weitere" if rest > 0 else "")
+            titel = "Wert nicht gespeichert" if len(fehler_texte) == 1 else "Werte nicht gespeichert"
+            QTimer.singleShot(0, lambda: QMessageBox.warning(self.fenster, titel, meldung))
         # Später neu zeichnen: Das Signal kommt aus der Tabellenzelle, die dabei ersetzt wird.
         QTimer.singleShot(0, self.aktualisieren)
         QTimer.singleShot(0, self.nach_aenderung)
+
+    def _speichern(self, pflanze: str, feld: str, text: str) -> None:
+        """Prüft und speichert einen Wert. Fehlerhafte Eingabe: ValueError."""
+        gruppe, _, feld = feld.partition(":")
+        if gruppe == "stamm":
+            self.daten.aendere_familie(pflanze, text.strip())
+        elif gruppe == "humus":
+            self.daten.speichere_humuswert(pflanze, hw.wert_lesen(text))
+        elif gruppe == "kultur":
+            alt = self.daten.kulturdaten_von(pflanze) or kd.Kulturdaten(pflanze=pflanze)
+            self.daten.speichere_kulturdaten(neue_kulturdaten(alt, feld, text))
+        else:
+            alt = self.daten.anbaudaten_von(pflanze) or ad.Anbaudaten(pflanze=pflanze)
+            self.daten.speichere_anbaudaten(ad.neue_anbaudaten(alt, feld, text))
 
     def neue_pflanze(self) -> None:
         dialog = PflanzeHinzufuegenDialog(

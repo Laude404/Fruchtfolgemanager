@@ -219,6 +219,7 @@ class AuswertungView(QWidget):
     beet_gewaehlt = pyqtSignal(int)
     liter_geaendert = pyqtSignal(int, float)   # Saison, Liter je m² (gewähltes Beet)
     plan_eintragen = pyqtSignal()
+    alle_ausgleichen = pyqtSignal()
     regel_gewuenscht = pyqtSignal(str)
 
     def __init__(self, parent=None):
@@ -232,6 +233,7 @@ class AuswertungView(QWidget):
         self.tabelle.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabelle.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
         self.tabelle.setShowGrid(False)
+        self.tabelle.setMinimumHeight(170)  # mindestens vier Beete sichtbar
         hover_aktivieren(self.tabelle)
         kopf = self.tabelle.horizontalHeader()
         for spalte, breite in enumerate(BREITEN):
@@ -243,7 +245,17 @@ class AuswertungView(QWidget):
         spalte = QVBoxLayout(oben)
         spalte.setContentsMargins(0, 0, 0, 0)
         spalte.setSpacing(ABSTAND_MITTEL)
-        spalte.addWidget(self.titel)
+        self.btn_alle = QPushButton("Alle Beete ausgleichen")
+        self.btn_alle.setToolTip("Berechnet für jedes Beet den Kompost, der den Humusverlust ausgleicht, und trägt ihn ein")
+        self.btn_alle.clicked.connect(self.alle_ausgleichen)
+        kopf_zeile = QHBoxLayout()
+        kopf_zeile.addWidget(self.titel)
+        kopf_zeile.addStretch()
+        kopf_zeile.addWidget(self.btn_alle)
+        self.ergebnis = leise("")
+        self.ergebnis.setVisible(False)
+        spalte.addLayout(kopf_zeile)
+        spalte.addWidget(self.ergebnis)
         spalte.addWidget(self.tabelle)
 
         self.beet_titel = QLabel("")
@@ -322,6 +334,11 @@ class AuswertungView(QWidget):
                                "zeigt eine Bodenprobe."))
 
     # --- Anzeige ------------------------------------------------------------------
+    def zeige_ergebnis(self, text: str) -> None:
+        """Was „Alle Beete ausgleichen“ getan hat (leer: nichts anzeigen)."""
+        self.ergebnis.setText(text)
+        self.ergebnis.setVisible(bool(text))
+
     def zeige_beete(self, zeilen: list[BeetZeile], gewaehlt: int, blatt: str) -> None:
         self.titel.setText(f"Humus je Beet – {blatt}")
         self.tabelle.blockSignals(True)

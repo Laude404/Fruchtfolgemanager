@@ -69,6 +69,11 @@ class TodoListe:
                 self._namen.append(name.strip())
 
 
+def pflanzen_der_tabelle(zeilen: list[list[str]]) -> list[str]:
+    """Alle Pflanzen der Fruchtfolgetabelle (auch weitere Kulturen und Mischfrüchte), jede einmal."""
+    return list({name.casefold(): name for texte in zeilen for text in texte for name in alle_namen(text)}.values())
+
+
 def vorkommen_zaehlen(namen: list[str], zeilen: list[list[str]], beetnamen: list[str]) -> dict[str, Vorkommen]:
     """Zählt, wo die Pflanzen in der Fruchtfolgetabelle stehen.
 

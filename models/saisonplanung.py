@@ -27,6 +27,7 @@ from models.pflanzendaten import GRUENDUENGUNG, Pflanzendaten
 from models.tabellenstand import BeetStand, Tabellenstand
 
 FUELLUNG = GRUENDUENGUNG  # Text einer aufgefüllten Zelle (keine bestimmte Pflanze)
+STEHT_NOCH = "steht noch"  # mehrjährige Pflanze in den Jahren nach der Pflanzung
 MISCHFRUCHT_AB = 100  # Kultur-Nr. einer Mischfrucht = 100 + Nr. ihrer Hauptfrucht
 
 # Felder, die der Nutzer in der Saisonplanung wählen kann
@@ -82,6 +83,7 @@ class PlanZeile:
     hinweise: list[str] = field(default_factory=list)
     anbau_hinweis: str = ""
     schluessel: Schluessel | None = None
+    steht_noch: str = ""                 # mehrjährige Pflanze aus einer früheren Saison (ohne eigene Menge)
 
     @property
     def ist_kultur(self) -> bool:
@@ -141,7 +143,8 @@ def planen(stand: Tabellenstand, saison: int, daten: Pflanzendaten, planung: Pla
         for k, kultur in enumerate(kulturen):
             if kultur.fortsetzung:  # eine mehrjährige Pflanze zählt nur in der Saison, in der sie gepflanzt wird
                 zeilen.append(PlanZeile(b, beet, breite, laenge, eigen,
-                                        leer_text=f"{kultur.name} (mehrjährig, steht noch)"))
+                                        leer_text=f"{kultur.name} (mehrjährig, steht noch)",
+                                        steht_noch=kultur.name))
                 continue
             zeile = PlanZeile(b, beet, breite, laenge, eigen)
             _kultur_fuellen(zeile, saison, k, kultur, daten, planung.auswahl)
@@ -160,6 +163,42 @@ def planen(stand: Tabellenstand, saison: int, daten: Pflanzendaten, planung: Pla
         zeile.kompost_je_m2 = kompost[saison] if saison < len(kompost) else 0.0
         zeile.kompost = zeile.kompost_je_m2 * zeile.breite * zeile.laenge
     return zeilen
+
+
+@dataclass
+class PflanzenSumme:
+    """Eine Pflanze mit allen Beeten, in denen sie in der Saison steht, und der Menge zusammen."""
+    name: str
+    gramm: float = 0.0
+    pflanzen: int = 0
+    beete: list[tuple[str, str]] = field(default_factory=list)  # (Beet, Menge), eine Kultur je Eintrag
+    unvollstaendig: bool = False  # für mindestens ein Beet fehlen Angaben
+
+    @property
+    def text(self) -> str:
+        teile = ([f"{self.pflanzen} Pflanzen"] if self.pflanzen else []) + \
+                ([f"{ad.gramm_text(self.gramm)} Saatgut"] if self.gramm else [])
+        if not teile:
+            return "Angaben fehlen" if self.unvollstaendig else STEHT_NOCH
+        return " + ".join(teile) + (" + ?" if self.unvollstaendig else "")
+
+
+def pflanzen_summen(zeilen: list[PlanZeile]) -> list[PflanzenSumme]:
+    """Alle Pflanzen der Saison alphabetisch, jede einmal. Die Mengen aller Beete sind zusammengezählt."""
+    summen: dict[str, PflanzenSumme] = {}
+    for zeile in zeilen:
+        name = zeile.pflanze or zeile.steht_noch
+        if not name:
+            continue
+        summe = summen.setdefault(name.casefold(), PflanzenSumme(name))
+        if zeile.steht_noch:
+            summe.beete.append((zeile.beet.name, STEHT_NOCH))
+            continue
+        summe.beete.append((zeile.beet.name, zeile.menge.text))
+        summe.gramm += zeile.menge.gramm
+        summe.pflanzen += zeile.menge.pflanzen
+        summe.unvollstaendig = summe.unvollstaendig or zeile.menge.fehlt
+    return sorted(summen.values(), key=lambda s: s.name.casefold())
 
 
 def _beet_teilen(haupt: PlanZeile, misch: PlanZeile, anordnung: str) -> str:

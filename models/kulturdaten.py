@@ -39,7 +39,7 @@ MAX_JAHRE = 10
 class Ernte:
     """Erntedauer einer Pflanze: vom Erntebeginn bis das Beet frei ist."""
     wochen: int | None = None      # None (und nicht mehrjährig): Die Tage bis Erntebeginn enthalten die Ernte schon
-    max_wochen: int | None = None  # längste belegte Erntedauer, None = keine Grenze bekannt
+    max_wochen: int | None = None  # längste belegte Erntedauer (nur zur Orientierung), None = nicht bekannt
     bis_monat: int | None = None   # spätestens Ende dieses Monats ist Schluss (Frost, Schossen)
     jahre: int | None = None       # mehrjährig: So viele Jahre steht die Pflanze auf dem Beet
 
@@ -59,18 +59,15 @@ class Kulturdaten:
         return self.ernte is not None and self.ernte.jahre is not None
 
     def erntewochen(self, monat: int) -> int | None:
-        """Vorgegebene Erntedauer in Wochen beim Beetstart in monat, None wenn unbekannt oder mehrjährig."""
+        """Empfohlene Erntedauer in Wochen beim Beetstart in monat, None wenn unbekannt oder mehrjährig.
+        Endet die Ernte vorher (bis_monat), zählt nur die Zeit bis dahin."""
         if self.ernte is None or self.mehrjaehrig or monat not in self.dauer:
             return None
         von, bis = self.dauer[monat]
-        return self.ernte.wochen or max(1, round((bis - von) / 7))
-
-    def max_erntewochen(self, monat: int) -> int:
-        """Längste einstellbare Erntedauer: die belegte, ohne Beleg die ganze Spanne bzw. ein Jahr."""
-        vorgabe = self.erntewochen(monat)
-        if vorgabe is None:
-            return MAX_WOCHEN
-        return max(vorgabe, self.ernte.max_wochen or (MAX_WOCHEN if self.ernte.wochen else 1))
+        if self.ernte.wochen is None:
+            return max(1, round((bis - von) / 7))
+        beginn = date(_BEZUGSJAHR, monat, 15) + timedelta(days=(von + bis) // 2)
+        return max(1, round((ernteende(self, monat) - beginn).days / 7))
 
     @property
     def monate(self) -> list[int]:
@@ -112,6 +109,7 @@ def ernteende(daten: Kulturdaten, monat: int, wochen: int | None = None, jahre: 
     """Tag, an dem das Beet geräumt ist (Bezugsjahr = Jahr des Beetstarts, Beetstart zur Monatsmitte).
 
     Gerechnet wird ab dem mittleren Erntebeginn. wochen, jahre: eigene Werte des Nutzers für dieses Beet.
+    Eigene Wochen gelten genau so, auch über das empfohlene Ernteende (bis_monat) hinaus.
     """
     start = date(_BEZUGSJAHR, monat, 15)
     von, bis = daten.dauer[monat]
@@ -121,9 +119,11 @@ def ernteende(daten: Kulturdaten, monat: int, wochen: int | None = None, jahre: 
     if daten.mehrjaehrig:
         return _monatsende(_BEZUGSJAHR + (jahre or ernte.jahre) - 1, ernte.bis_monat or 12)
     if ernte.wochen is None:  # die Spanne reicht vom ersten bis zum letzten Erntetag
-        return start + timedelta(days=min(bis, von + 7 * wochen) if wochen else bis)
+        return start + timedelta(days=von + 7 * wochen if wochen else bis)
     beginn = start + timedelta(days=(von + bis) // 2)
-    ende = beginn + timedelta(weeks=wochen or ernte.wochen)
+    if wochen:
+        return beginn + timedelta(weeks=wochen)
+    ende = beginn + timedelta(weeks=ernte.wochen)
     if ernte.bis_monat:
         grenze = _monatsende(beginn.year, ernte.bis_monat)
         if grenze < beginn:
@@ -333,9 +333,8 @@ def ernte_lesen(text: str, alt: Ernte | None) -> Ernte | None:
         if wert > MAX_JAHRE:
             raise ValueError(f"Höchstens {MAX_JAHRE} Jahre.")
         return replace(alt, wochen=None, jahre=wert)
-    grenze = alt.max_wochen or MAX_WOCHEN
-    if wert > grenze:
-        raise ValueError(f"Höchstens {grenze} Wochen" + (" (längste belegte Erntedauer)." if alt.max_wochen else "."))
+    if wert > MAX_WOCHEN:
+        raise ValueError(f"Höchstens {MAX_WOCHEN} Wochen. Bei mehrjährigen Pflanzen Jahre eintragen, z. B. 2 J.")
     return replace(alt, wochen=wert, jahre=None)
 
 

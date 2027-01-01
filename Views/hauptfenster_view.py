@@ -58,11 +58,11 @@ class Hauptfenster(QMainWindow):
             daten, self, verwendet_in=self.blaetter_controller.beete_mit_pflanze,  # alle Tabellenblätter
             nach_aenderung=self._pflanzendaten_geaendert,
         )
-        self.todo_controller = TodoController(daten, self.tabelle_controller)
         self.kulturen_controller = KulturenController(daten, self.tabelle_controller)
         self.mischfrucht_controller = MischfruchtController(daten, self.tabelle_controller)
         self.aussaat_controller = AussaatController(daten, self.tabelle_controller, self.kulturen_controller)
         self.saisonplanung_controller = SaisonplanungController(daten, self.blaetter_controller, self)
+        self.todo_controller = TodoController(daten, self.tabelle_controller, self.saisonplanung_controller)
         self.arbeitstabelle_controller = ArbeitstabelleController(daten, self.blaetter_controller,
                                                                   self.saisonplanung_controller, self)
         self.regeln_controller = RegelnController(daten)
@@ -120,6 +120,9 @@ class Hauptfenster(QMainWindow):
             if tabs.widget(i) is self._seite_saisonplanung
             else self.regeln_controller.aktualisieren() if tabs.widget(i) is self._seite_regeln
             else self.auswertung_controller.aktualisieren() if tabs.widget(i) is self._seite_auswertung else None)
+        # Das Pflanzen-ToDo zeigt dort die Pflanzen der Saison mit Mengen statt der Wunschliste
+        tabs.currentChanged.connect(
+            lambda i: self.todo_controller.setze_saisonmodus(tabs.widget(i) is self._seite_saisonplanung))
         self.tabs = tabs
 
         # Pflanzen-ToDo als Seitenpanel neben der Tabelle (verschiebbar, über "Ansicht" ein- und ausblendbar)

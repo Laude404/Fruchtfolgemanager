@@ -137,7 +137,10 @@ class Humusrechner:
         zehrend: list[dict[tuple[int, int], Beitrag]] = [{} for _ in jahre]  # (Zelle, Kultur-Nr.) -> Beitrag
         for p in self.regeln.posten(saisons):
             wert = self.daten.humuswert(p.pflanze)
-            for s in range(p.von, p.bis + 1):
+            jahre_im_beet = range(p.von, p.bis + 1)
+            if p.bis > p.von or p.s < 0:  # mehrjährig: Jahre vor und nach der Tabelle zählen nicht
+                jahre_im_beet = [s for s in jahre_im_beet if 0 <= s < laenge]
+            for s in jahre_im_beet:
                 s = min(max(0, s), laenge - 1)  # Überwinterer am Rand der Tabelle
                 if p.pflanze.ist_gruenduengung:
                     jahre[s].gruenduengung.append(Beitrag(p.pflanze.name, wert))

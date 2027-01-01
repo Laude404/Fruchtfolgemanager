@@ -96,6 +96,14 @@ class SaisonplanungController:
     def saison_titel(self, stand, saison: int) -> str:
         return str(stand.startjahr + saison) if stand.jahreszahlen else f"Saison {saison + 1}"
 
+    def pflanzen_der_saison(self) -> tuple[str, list[sp.PflanzenSumme]]:
+        """Überschrift und alle Pflanzen der angezeigten Saison mit Mengen (Pflanzen-ToDo)."""
+        if self._stand is None:
+            return "", []
+        name = self.bc.namen[self._blatt_index()]
+        return (f"Angebaut in {self.saison_titel(self._stand, self._saison.get(name, 0))}"
+                + (f" ({name})" if len(self.bc.namen) > 1 else ""), sp.pflanzen_summen(self._zeilen))
+
     # --- Projekt ----------------------------------------------------------------------
     def gewaehlte_saisons(self) -> dict[str, int]:
         """Blattname -> gewählte Saison (für die Projektdatei)."""
@@ -159,8 +167,8 @@ class SaisonplanungController:
         else:
             groesse[SP_KOMPOST] = Zelle("–", "Kein Kompost geplant (Reiter „Auswertung“)")
         if not z.ist_kultur:
-            return Zeile({SP_BEET: beet, **groesse, SP_PFLANZE: Zelle("–", farbe=FARBE_LEER),
-                          SP_HINWEIS: Zelle(z.leer_text, farbe=FARBE_LEER)}, beet=z.beet_index)
+            return Zeile({SP_BEET: beet, **groesse, SP_PFLANZE: Zelle(z.steht_noch or "–", farbe=FARBE_LEER),
+                          SP_HINWEIS: Zelle(z.leer_text, farbe=FARBE_LEER)}, beet=z.beet_index, pflanze=z.steht_noch)
         zellen = {SP_BEET: beet, **groesse, SP_PFLANZE: Zelle(z.pflanze)}
         zellen[SP_BEZUG] = Zelle(z.bezug or "–", "Pflanzung: vorgezogene Pflanzen setzen. Saat: direkt ins Beet säen."
                                  if z.bezug else "Keine Kulturdaten hinterlegt",
@@ -194,7 +202,7 @@ class SaisonplanungController:
             hinweise.append(z.anbau_hinweis)
         zellen[SP_HINWEIS] = Zelle(", ".join(hinweise), "\n".join(hinweise))
         farben = monatsfarben(z.zeitraum) if z.zeitraum is not None else {}
-        return Zeile(zellen, farben, beet=z.beet_index)
+        return Zeile(zellen, farben, beet=z.beet_index, pflanze=z.pflanze)
 
     def _wert_zelle(self, z: sp.PlanZeile, feld: str) -> Zelle:
         spanne = z.spannen.get(feld)

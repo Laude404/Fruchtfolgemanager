@@ -89,7 +89,7 @@ class Pflanzendaten:
 
     @property
     def familien(self) -> list[str]:
-        return list(self.erlaubte_nachfolger)
+        return sorted(self.erlaubte_nachfolger, key=str.casefold)
 
     def finde_pflanze(self, eingabe: str) -> Pflanze | None:
         """Exakter Treffer, Groß-/Kleinschreibung egal."""
@@ -172,6 +172,20 @@ class Pflanzendaten:
         self.pflanzen.append(pflanze)
         self._nach_name[pflanze.name.casefold()] = pflanze
         return pflanze
+
+    def aendere_familie(self, name: str, familie: str) -> None:
+        """Andere Pflanzenfamilie für eine vorhandene Pflanze. Fehler: ValueError."""
+        alt = self.finde_pflanze(name)
+        if alt is None:
+            raise ValueError(f"„{name}“ ist nicht in der Pflanzenliste.")
+        if familie not in self.erlaubte_nachfolger:
+            raise ValueError("Bitte eine Pflanzenfamilie aus der Liste wählen.")
+        with closing(sqlite3.connect(self._pfad)) as verbindung:
+            with verbindung:
+                verbindung.execute("UPDATE gemuese SET Pflanzenfamilie = ? WHERE Pflanze = ?", (familie, alt.name))
+        neu = Pflanze(alt.name, familie, alt.zehrertyp)
+        self.pflanzen[self.pflanzen.index(alt)] = neu
+        self._nach_name[neu.name.casefold()] = neu
 
     def loesche_pflanze(self, name: str) -> None:
         """Löscht die Pflanze aus der Datenbank und aus der geladenen Liste."""

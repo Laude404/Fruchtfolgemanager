@@ -11,9 +11,10 @@ from dataclasses import dataclass, field
 from typing import Callable
 
 from PyQt6.QtCore import Qt, pyqtSignal
-from PyQt6.QtGui import QBrush
+from PyQt6.QtGui import QBrush, QKeySequence, QShortcut
 from PyQt6.QtWidgets import (
     QAbstractItemView,
+    QApplication,
     QCheckBox,
     QComboBox,
     QDialog,
@@ -86,6 +87,7 @@ GRUPPEN_TOOLTIP = {
 STANDARD_SICHTBAR = {GRUPPE_FAMILIE, GRUPPE_ZEHRERTYP, GRUPPE_ANBAU}
 
 # Feldnamen, die der Controller mit dem Signal bekommt
+FELD_FAMILIE = "stamm:familie"
 FELD_HUMUS = "humus:wert"
 FELD_BEZUG = "kultur:bezug"
 FELD_ANZUCHT = "kultur:anzucht"
@@ -124,6 +126,8 @@ class PflanzenZeile:
 
 
 def feld_der_spalte(spalte: int) -> str | None:
+    if spalte == SP_FAMILIE:
+        return FELD_FAMILIE
     if spalte == SP_HUMUS:
         return FELD_HUMUS
     if spalte == SP_BEZUG:
@@ -143,29 +147,40 @@ def feld_der_spalte(spalte: int) -> str | None:
     return FELD_ANBAU.get(spalte)
 
 
-class _BezugDelegate(HoverDelegate):
-    """Bezug wird aus einem Dropdown gewählt (Pflanzung oder Saat)."""
+KEIN_MONAT = "–"
+
+
+class _AuswahlDelegate(HoverDelegate):
+    """Familie, Bezug und „Ernte bis“ werden aus einem Dropdown gewählt, so sind keine Tippfehler möglich."""
+
+    def __init__(self, familien: Callable[[], list[str]], parent=None):
+        super().__init__(parent)
+        self._auswahl = {SP_FAMILIE: familien, SP_BEZUG: lambda: [PFLANZUNG, SAAT],
+                         SP_ERNTE_BIS: lambda: [KEIN_MONAT, *MONATE]}
 
     def createEditor(self, parent, option, index):
-        if index.column() != SP_BEZUG:
+        if index.column() not in self._auswahl:
             editor = super().createEditor(parent, option, index)
             editor.setObjectName("zellen_editor")
             return editor
         combo = QComboBox(parent)
         combo.setObjectName("zellen_editor")
-        combo.addItems([PFLANZUNG, SAAT])
+        combo.addItems(self._auswahl[index.column()]())
+        combo.setMaxVisibleItems(13)
+        combo.view().setMinimumWidth(combo.view().sizeHintForColumn(0) + 30)  # die Spalte kann schmaler sein
         combo.activated.connect(lambda _=0, c=combo: (self.commitData.emit(c), self.closeEditor.emit(c)))
         return combo
 
     def setEditorData(self, editor, index):
         if isinstance(editor, QComboBox):
-            editor.setCurrentIndex(max(0, editor.findText(index.data() or SAAT)))
+            editor.setCurrentIndex(max(0, editor.findText(index.data() or (SAAT if index.column() == SP_BEZUG else ""))))
         else:
             super().setEditorData(editor, index)
 
     def setModelData(self, editor, model, index):
         if isinstance(editor, QComboBox):
-            model.setData(index, editor.currentText())
+            text = editor.currentText()
+            model.setData(index, "" if text == KEIN_MONAT else text)
         else:
             super().setModelData(editor, model, index)
 
@@ -233,8 +248,9 @@ class PflanzenlisteView(QWidget):
     neue_pflanze_gewuenscht = pyqtSignal()
     loeschen_gewuenscht = pyqtSignal(str)        # Name der markierten Pflanze
     wert_geaendert = pyqtSignal(str, str, str)   # Pflanze, Feld, eingegebener Text
+    werte_eingefuegt = pyqtSignal(list)          # Strg+V: [(Pflanze, Feld, Text), ...]
 
-    def __init__(self, parent=None):
+    def __init__(self, familien: Callable[[], list[str]] = list, parent=None):
         super().__init__(parent)
         self._gesperrt = False
         self.btn_neu = QPushButton("Pflanze hinzufügen …")
@@ -251,21 +267,21 @@ class PflanzenlisteView(QWidget):
             box.setToolTip(GRUPPEN_TOOLTIP[gruppe])
             box.toggled.connect(lambda _an: self._spalten_zeigen())
             self.gruppen_boxen[gruppe] = box
-        hinweis = leise("Klick auf eine Spaltenüberschrift sortiert (▲ ▼). Doppelklick bearbeitet Kultur- und "
-                        "Anbaudaten. Orange = keine Daten hinterlegt. Erklärung der Spalten: Maus über die "
+        hinweis = leise("Klick auf eine Spaltenüberschrift sortiert (▲ ▼). Doppelklick bearbeitet eine Zelle, "
+                        "Strg+C und Strg+V kopieren und fügen ein, auch mehrere Zellen auf einmal. Orange = keine Daten hinterlegt. Erklärung der Spalten: Maus über die "
                         "Checkboxen halten.")
 
         self.tabelle = QTableWidget(0, len(KOPF))
         self.tabelle.setHorizontalHeaderLabels(KOPF)
         self.tabelle.verticalHeader().setVisible(False)
-        self.tabelle.setItemDelegate(_BezugDelegate(self.tabelle))
+        self.tabelle.setItemDelegate(_AuswahlDelegate(familien, self.tabelle))
         hover_aktivieren(self.tabelle)
         self.tabelle.setShowGrid(False)
         self.tabelle.setEditTriggers(QAbstractItemView.EditTrigger.DoubleClicked
                                      | QAbstractItemView.EditTrigger.EditKeyPressed
                                      | QAbstractItemView.EditTrigger.AnyKeyPressed)
         self.tabelle.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectItems)
-        self.tabelle.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tabelle.setSelectionMode(QAbstractItemView.SelectionMode.ContiguousSelection)
         self.tabelle.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
         kopf = self.tabelle.horizontalHeader()
         kopf.setSectionResizeMode(QHeaderView.ResizeMode.Interactive)
@@ -314,6 +330,11 @@ class PflanzenlisteView(QWidget):
         self.tabelle.customContextMenuRequested.connect(self._kontextmenue)
         self.tabelle.horizontalHeader().sortIndicatorChanged.connect(lambda *_: self._kopf_beschriften())
         self.tabelle.cellChanged.connect(self._zelle_geaendert)
+        for taste, aktion in ((QKeySequence.StandardKey.Copy, self.kopieren),
+                              (QKeySequence.StandardKey.Paste, self.einfuegen)):
+            kuerzel = QShortcut(QKeySequence(taste), self.tabelle)
+            kuerzel.setContext(Qt.ShortcutContext.WidgetShortcut)  # beim Bearbeiten gilt die Taste im Eingabefeld
+            kuerzel.activated.connect(aktion)
         self.suche.textChanged.connect(lambda _t: self._filtern())
         self._spalten_zeigen()
 
@@ -343,14 +364,53 @@ class PflanzenlisteView(QWidget):
             self.loeschen_gewuenscht.emit(name)
 
     def _kontextmenue(self, position) -> None:
-        zeile = self.tabelle.rowAt(position.y())
-        if zeile >= 0:
-            self.tabelle.setCurrentCell(zeile, SP_NAME)
+        item = self.tabelle.itemAt(position)
+        if item is not None and not item.isSelected():
+            self.tabelle.setCurrentItem(item)
         menue = QMenu(self)
+        kopieren = menue.addAction("Kopieren\tStrg+C", self.kopieren)
+        kopieren.setEnabled(bool(self.tabelle.selectedItems()))
+        einfuegen = menue.addAction("Einfügen\tStrg+V", self.einfuegen)
+        einfuegen.setEnabled(bool(self.tabelle.selectedItems()) and bool(QApplication.clipboard().text()))
+        menue.addSeparator()
         menue.addAction("Pflanze hinzufügen …", self.neue_pflanze_gewuenscht.emit)
         loeschen = menue.addAction("Markierte Pflanze löschen", self._loeschen_angefordert)
         loeschen.setEnabled(self.markierte_pflanze() is not None)
         menue.exec(self.tabelle.viewport().mapToGlobal(position))
+
+    # --- Kopieren und Einfügen --------------------------------------------------
+    def _markierter_block(self) -> tuple[list[int], list[int]]:
+        """Sichtbare Zeilen und Spalten der Markierung."""
+        zellen = [(i.row(), i.column()) for i in self.tabelle.selectedIndexes()
+                  if not self.tabelle.isRowHidden(i.row()) and not self.tabelle.isColumnHidden(i.column())]
+        return sorted({z for z, _ in zellen}), sorted({s for _, s in zellen})
+
+    def kopieren(self) -> None:
+        """Markierte Zellen in die Zwischenablage, mit Tabulator und Zeilenumbruch wie in einer Tabellenkalkulation."""
+        zeilen, spalten = self._markierter_block()
+        if zeilen:
+            QApplication.clipboard().setText("\n".join(
+                "\t".join(self.tabelle.item(z, s).text() for s in spalten) for z in zeilen))
+
+    def einfuegen(self) -> None:
+        """Zwischenablage ab der markierten Zelle einfügen. Ein einzelner Wert füllt die ganze Markierung.
+        Name und Zehrertyp lassen sich nicht ändern, sie werden übersprungen."""
+        text = QApplication.clipboard().text().replace("\r\n", "\n").replace("\r", "\n")
+        zeilen, spalten = self._markierter_block()
+        if not zeilen or not text:
+            return
+        block = [zeile.split("\t") for zeile in text.removesuffix("\n").split("\n")]
+        if len(block) > 1 or len(block[0]) > 1:
+            zeilen = [z for z in range(zeilen[0], self.tabelle.rowCount()) if not self.tabelle.isRowHidden(z)]
+            spalten = [s for s in range(spalten[0], self.tabelle.columnCount()) if not self.tabelle.isColumnHidden(s)]
+            ziele = [(z, s, wert) for z, werte in zip(zeilen, block) for s, wert in zip(spalten, werte)]
+        else:
+            ziele = [(z, s, block[0][0]) for z in zeilen for s in spalten]
+        werte = [(self.tabelle.item(z, SP_NAME).text(), feld_der_spalte(s), wert.strip())
+                 for z, s, wert in ziele
+                 if feld_der_spalte(s) and wert.strip() != self.tabelle.item(z, s).text()]
+        if werte:
+            self.werte_eingefuegt.emit(werte)
 
     def _kopf_beschriften(self) -> None:
         """Zeigt die Sortierung als Pfeil im Spaltenkopf, so sieht der Nutzer, dass er sortieren kann."""
@@ -367,12 +427,16 @@ class PflanzenlisteView(QWidget):
     # --- Anzeige ----------------------------------------------------------------
     def zeige(self, zeilen: list[PflanzenZeile]) -> None:
         self._gesperrt = True
+        # Die markierte Zelle und der Ausschnitt bleiben, auch wenn sich die Reihenfolge ändert.
+        pflanze, markierte_spalte = self.markierte_pflanze(), self.tabelle.currentColumn()
+        ausschnitt = [(leiste, leiste.value()) for leiste in (self.tabelle.verticalScrollBar(),
+                                                              self.tabelle.horizontalScrollBar())]
         self.tabelle.setSortingEnabled(False)
         self.tabelle.setRowCount(0)
         self.tabelle.setRowCount(len(zeilen))
         for z, daten in enumerate(zeilen):
             self._setze(z, SP_NAME, daten.name, editierbar=False)
-            self._setze(z, SP_FAMILIE, daten.familie, editierbar=False)
+            self._setze(z, SP_FAMILIE, daten.familie, "Doppelklick: andere Familie wählen")
             self._setze(z, SP_ZEHRERTYP, daten.zehrertyp, editierbar=False)
             self._setze(z, SP_HUMUS, daten.humus, "Geschätzt nach dem Zehrertyp" if daten.humus_vorgabe else
                         "Gramm Humus-Kohlenstoff je m² und Kultur. Negativ zehrt, positiv baut auf.")
@@ -390,7 +454,7 @@ class PflanzenlisteView(QWidget):
             self._setze(z, SP_UEBERWINTERUNG, daten.ueberwinterung,
                         "Beetstart-Monate (Zahlen), deren Kultur ins Folgejahr reicht")
             self._setze(z, SP_ERNTE, daten.ernte, daten.ernte_tipp)
-            self._setze(z, SP_ERNTE_BIS, daten.ernte_bis, "Spätestens Ende dieses Monats ist das Beet geräumt")
+            self._setze(z, SP_ERNTE_BIS, daten.ernte_bis, "Spätestens Ende dieses Monats ist das Beet geräumt (Doppelklick: Monat wählen)")
             self._setze(z, SP_QUELLE, daten.quelle, daten.quelle)
             tooltips = {SP_REIHE: "Reihenabstand in cm, z. B. 25-30", SP_ABSTAND: "Abstand in der Reihe in cm",
                         SP_TIEFE: "Saattiefe in cm (bei Pflanzung: Anzucht)",
@@ -404,6 +468,13 @@ class PflanzenlisteView(QWidget):
         self.tabelle.setSortingEnabled(True)
         self._kopf_beschriften()
         self._filtern()
+        if pflanze is not None:
+            for z in range(self.tabelle.rowCount()):
+                if self.tabelle.item(z, SP_NAME).text() == pflanze:
+                    self.tabelle.setCurrentCell(z, markierte_spalte)
+                    break
+        for leiste, wert in ausschnitt:
+            leiste.setValue(wert)
         self._gesperrt = False
 
     def _setze(self, zeile: int, spalte: int, text: str, tooltip: str = "",

@@ -81,6 +81,7 @@ class Zeile:
     zellen: dict[int, Zelle] = field(default_factory=dict)
     monatsfarben: dict[int, str] = field(default_factory=dict)  # Monat -> Stufe (wie Aussaattabelle)
     beet: int = -1  # Zeilen desselben Beets werden in der Beet-Spalte zusammengefasst
+    pflanze: str = ""  # für die Markierung aus dem Pflanzen-ToDo
 
 
 def _legenden_zeile(farbname: str, text: str) -> QHBoxLayout:
@@ -151,6 +152,8 @@ class SaisonplanungView(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self._editoren: dict[tuple[int, int], tuple] = {}
+        self._zeilen: list[Zeile] = []
+        self.hervorgehoben: str | None = None  # Pflanze, die im Pflanzen-ToDo angeklickt ist
 
         self.blatt_box = QComboBox()
         self.blatt_box.setToolTip("Tabellenblatt der Fruchtfolgetabelle, das geplant wird")
@@ -266,15 +269,34 @@ class SaisonplanungView(QWidget):
         self.blatt_label.setVisible(not mehrere)
         self.blatt_label.setText(f"{blaetter[blatt]} (einziges Blatt)" if blaetter else "")
 
+    def hervorhebung_setzen(self, name: str | None) -> None:
+        """Markiert alle Zeilen der Pflanze und holt die erste in den sichtbaren Bereich (None: keine)."""
+        if name == self.hervorgehoben:
+            return
+        self.hervorgehoben = name
+        self._zeilen_zeigen()
+        erste = next((z for z, zeile in enumerate(self._zeilen) if self._ist_hervorgehoben(zeile)), None)
+        if erste is not None:
+            self.tabelle.scrollToItem(self.tabelle.item(erste, SP_PFLANZE))
+
+    def _ist_hervorgehoben(self, zeile: Zeile) -> bool:
+        return bool(self.hervorgehoben) and zeile.pflanze.casefold() == self.hervorgehoben.casefold()
+
     def zeige(self, zeilen: list[Zeile], hinweis: str = "") -> None:
         """zeilen: eine pro Kultur. Gleiche Beete nacheinander werden in der Beet-Spalte zusammengefasst."""
         self.hinweis.setText(hinweis)
         self.hinweis.setVisible(bool(hinweis))
+        self._zeilen = zeilen
+        self._zeilen_zeigen()
+
+    def _zeilen_zeigen(self) -> None:
+        zeilen = self._zeilen
         self._editoren = {}
         self.tabelle.clearSpans()
         self.tabelle.setRowCount(0)
         self.tabelle.setRowCount(len(zeilen))
         for z, zeile in enumerate(zeilen):
+            markiert = self._ist_hervorgehoben(zeile)
             for spalte in range(len(KOPF)):
                 zelle = zeile.zellen.get(spalte, Zelle())
                 item = QTableWidgetItem(zelle.text)
@@ -283,6 +305,8 @@ class SaisonplanungView(QWidget):
                     item.setToolTip(zelle.tooltip)
                 if zelle.farbe is not None:
                     item.setBackground(QBrush(farbe(zelle.farbe)))
+                if markiert and spalte not in BEET_SPALTEN and spalte not in MONATSSPALTEN:
+                    item.setBackground(QBrush(farbe("markierung")))
                 if zelle.fett:
                     schrift = QFont(item.font())
                     schrift.setBold(True)

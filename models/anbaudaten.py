@@ -99,6 +99,8 @@ class Menge:
     text: str             # Anzeige, z. B. "80 Pflanzen" oder "12 g Saatgut"
     erklaerung: str = ""  # Tooltip mit Rechenweg
     fehlt: bool = False   # Angaben fehlen (Beetgröße oder Anbaudaten)
+    gramm: float = 0.0    # Saatgut, zum Zusammenzählen
+    pflanzen: int = 0     # Anzahl Pflanzen, zum Zusammenzählen
 
 
 def gramm_text(gramm: float) -> str:
@@ -151,7 +153,8 @@ def menge_pro_beet(bezug: str, breite_m: float | None, laenge_m: float | None,
         teile = [f"{zahl_text(saatmenge)} g/m² × {zahl_text(round(flaeche, 2))} m² ({beet})"]
         if reihen:
             teile.append(f"{reihen_text(reihen)} längs (Reihenabstand {zahl_text(reihenabstand)} cm)")
-        return Menge(f"{gramm_text(saatmenge * flaeche)} Saatgut", "\n".join(teile + zusatz))
+        return Menge(f"{gramm_text(saatmenge * flaeche)} Saatgut", "\n".join(teile + zusatz),
+                     gramm=saatmenge * flaeche)
 
     if reihen and pro_reihe:
         anzahl = reihen * pro_reihe
@@ -159,7 +162,7 @@ def menge_pro_beet(bezug: str, breite_m: float | None, laenge_m: float | None,
         erklaerung = (f"{reihen_text(reihen)} längs × {pro_reihe} Pflanzen pro Reihe{nach}\n"
                       f"Reihenabstand {zahl_text(reihenabstand)} cm, Abstand in der Reihe {zahl_text(abstand)} cm, "
                       f"{beet}")
-        return Menge(f"{anzahl} Pflanzen", "\n".join([erklaerung] + zusatz))
+        return Menge(f"{anzahl} Pflanzen", "\n".join([erklaerung] + zusatz), pflanzen=anzahl)
     if bezug != PFLANZUNG:
         return Menge("Anbaudaten fehlen", "Saatmenge (g/m²) oder Abstände in der Pflanzenliste eintragen.",
                      fehlt=True)

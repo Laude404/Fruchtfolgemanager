@@ -157,9 +157,47 @@ class KomplexeRegeln:
         zeiten = [zeitraum(daten, monat) for monat in daten.monate]
         return max(z.tag_ende - z.tag_start for z in zeiten)
 
-    def posten(self, saisons: Saisons) -> list[Posten]:
-        """Alle Kulturen der Zeile in der Reihenfolge der Tabelle, jede einmal."""
+    def vorlauf(self, saisons: Saisons) -> list[tuple[int, Kultur]]:
+        """Mehrjährige Pflanzen, die in der ersten Saison schon stehen, weil die Folge im Kreis läuft (versetzt
+        angelegt oder verschoben): Ihre Pflanzung steht am Ende der Zeile. Zurück kommt die gedachte Saison der
+        Pflanzung vor der Tabelle (negativ) und die Pflanzung."""
         ergebnis = []
+        for weiter in (k for k in (saisons[0] if saisons else []) if k.fortsetzung):
+            pflanzung = self._letzte_pflanzung(saisons, weiter.name)
+            z = self.zeitraum_von(pflanzung) if pflanzung is not None else None
+            if z is None or not z.bekannt:
+                continue
+            folgejahre = (z.ende - 1) // 12
+            anzahl = min(self._vorn_am_stueck(saisons, weiter), folgejahre)
+            if anzahl > 0:
+                ergebnis.append((anzahl - 1 - folgejahre, pflanzung))
+        return ergebnis
+
+    @staticmethod
+    def _letzte_pflanzung(saisons: Saisons, name: str) -> Kultur | None:
+        return next((k for saison in reversed(saisons) for k in reversed(saison)
+                     if not k.fortsetzung and k.name.casefold() == name.casefold()), None)
+
+    @staticmethod
+    def _vorn_am_stueck(saisons: Saisons, weiter: Kultur) -> int:
+        """In wie vielen Saisons ab der ersten die Pflanze noch steht."""
+        anzahl = 0
+        for saison in saisons:
+            if weiter not in saison:
+                break
+            anzahl += 1
+            if any(k.name == weiter.name and not k.fortsetzung for k in saison):
+                break  # hier wird neu gepflanzt
+        return anzahl
+
+    def posten(self, saisons: Saisons, vorlauf: list[tuple[int, Kultur]] | None = None) -> list[Posten]:
+        """Alle Kulturen der Zeile in der Reihenfolge der Tabelle, jede einmal. Was schon vor der Tabelle
+        gepflanzt wurde (vorlauf), steht mit negativer Saison am Anfang."""
+        ergebnis = []
+        for nr, (s, kultur) in enumerate(self.vorlauf(saisons) if vorlauf is None else vorlauf):
+            pflanze = self._pflanze(kultur)
+            if pflanze is not None:
+                ergebnis.append(Posten(s, -1 - nr, pflanze, kultur, *self._zaehljahr(s, pflanze, kultur, None)))
         for s, saison in enumerate(saisons):
             for k, kultur in enumerate(saison):
                 pflanze = self._pflanze(kultur)
@@ -244,10 +282,15 @@ class KomplexeRegeln:
         return [Grund(f"{q.name}, auch ein Starkzehrer, stand {_vor_jahren(p.von - q.bis)} hier. "
                       f"Empfohlen sind mindestens {STARKZEHRER_ABSTAND} Jahre Abstand", "starkzehrer")]
 
-    def _belegt_bis(self, saisons: Saisons, s: int, k: int) -> tuple[int | None, Kultur | None]:
+    def _belegt_bis(self, saisons: Saisons, s: int, k: int,
+                    vorlauf: list[tuple[int, Kultur]] | None = None) -> tuple[int | None, Kultur | None]:
         """Ab wann das Beet für Kultur k der Saison s frei ist (Monatszahl der Saison s) und welche Kultur bis
         dahin darauf steht. (None, None) wenn vorher nichts mit bekanntem Beetstart steht."""
         ab, belegt = None, None
+        for t, kultur in self.vorlauf(saisons) if vorlauf is None else vorlauf:
+            frei = self.frei_ab(kultur) - 12 * (s - t)
+            if ab is None or frei >= ab:
+                ab, belegt = frei, kultur
         for t, saison in enumerate(saisons[:s + 1]):
             for kultur in (saison[:k] if t == s else saison):
                 frei = None if kultur.fortsetzung else self.frei_ab(kultur)
@@ -310,6 +353,8 @@ class KomplexeRegeln:
         ergebnis: list[list[Pruefung | None]] = [[None] * len(saison) for saison in saisons]
         voll = len(saisons) > 1 and all(saisons)
         for i, p in enumerate(alle):
+            if p.s < 0:  # vor der Tabelle gepflanzt, zählt nur für die Kulturen danach
+                continue
             if p.mischfrucht:  # gehört zur Kultur davor, geprüft werden nur die Anbaupausen
                 davor = [q for q in alle[:i] if (q.s, q.k) != (p.s, p.k)]
                 gruende = [Grund(f"{p.name}: {grund}", grund.regel) for grund in self._familie(davor, p)[0]]
@@ -319,9 +364,21 @@ class KomplexeRegeln:
                 continue
             pruefung = self._pruefe(saisons, alle[:i], p)
             if voll:
+                pruefung.hinweise += self._steht_am_anfang(saisons, p)
                 pruefung.hinweise += self._von_vorn(alle, p, len(saisons), pruefung.gruende)
             ergebnis[p.s][p.k] = pruefung
         return ergebnis
+
+    def _steht_am_anfang(self, saisons: Saisons, p: Posten) -> list[Grund]:
+        """Mehrjährige Pflanze, die über die letzte Saison hinaus steht, obwohl vorn schon etwas anderes geplant ist."""
+        daten = self.daten.kulturdaten_von(p.pflanze.name)
+        ueber = p.bis - len(saisons) + 1
+        if (daten is None or not daten.mehrjaehrig or ueber <= 0
+                or self._vorn_am_stueck(saisons, Kultur(p.kultur.name, fortsetzung=True)) >= ueber):
+            return []
+        ende = MONATE[(self.zeitraum_von(p.kultur).ende - 1) % 12]
+        return [Grund(f"Beginnt die Folge nach {self.saison_titel(len(saisons) - 1)} wieder von vorn: {p.name} steht "
+                      f"dann noch bis {ende} in {self.saison_titel((ueber - 1) % len(saisons))}", "von_vorn")]
 
     def _von_vorn(self, alle: list[Posten], p: Posten, laenge: int, bekannt: list[Grund]) -> list[Grund]:
         """Übergang vom letzten zum ersten Jahr: Was wäre, wenn die Folge danach wieder von vorn beginnt?"""
@@ -337,11 +394,13 @@ class KomplexeRegeln:
         for s, saison in enumerate(saisons):
             for kultur in saison:
                 z = None if kultur.fortsetzung else self.zeitraum_von(kultur)
+                if z is None:
+                    continue
                 daten = self.daten.kulturdaten_von(kultur.name)
-                if z is None or (daten is not None and daten.mehrjaehrig):
-                    continue  # mehrjährige Pflanzen stehen als Fortsetzung in den Zellen
                 if kultur.vorjahr and s > 0:
                     ergebnis[s - 1].unten.append(f"{kultur.name} (ab {MONATE[kultur.monat - 1]})")
+                elif daten is not None and daten.mehrjaehrig:
+                    continue  # steht als Fortsetzung in den folgenden Zellen
                 elif z.tag_ende is not None and z.tag_ende > JAHR + UEBERHANG_TAGE and s + 1 < len(saisons):
                     pflanze = self._pflanze(kultur)
                     ende = self.frei_ab(kultur) - 1 if pflanze and pflanze.ist_gruenduengung else z.ende
@@ -350,29 +409,45 @@ class KomplexeRegeln:
 
     def mit_fortsetzungen(self, saisons: Saisons) -> Saisons:
         """Trägt mehrjährige Pflanzen in die folgenden Saisons ein, solange sie dort noch stehen. Saisons, in
-        denen schon etwas anderes geplant ist, bleiben unverändert (dort warnt die Prüfung)."""
+        denen schon etwas anderes geplant ist, bleiben unverändert (dort warnt die Prüfung).
+
+        Läuft die Folge im Kreis, steht die Pflanze auch in den ersten Saisons noch (siehe vorlauf). Das bleibt
+        so, solange ihre Pflanzung weiter hinten in der Zeile steht."""
         ergebnis = [[k for k in saison if not k.fortsetzung] for saison in saisons]
+        for weiter in (k for k in (saisons[0] if saisons else []) if k.fortsetzung):
+            pflanzung = self._letzte_pflanzung(saisons, weiter.name)
+            if pflanzung is None:
+                continue
+            anzahl = self._vorn_am_stueck(saisons, weiter)
+            z = self.zeitraum_von(pflanzung)
+            if z is not None and z.bekannt:
+                anzahl = min(anzahl, (z.ende - 1) // 12)
+            for t in range(anzahl):
+                ergebnis[t].insert(0, weiter)
         for s, saison in enumerate(list(map(list, ergebnis))):
             for kultur in saison:
+                if kultur.fortsetzung:
+                    continue
                 daten = self.daten.kulturdaten_von(kultur.name)
                 z = self.zeitraum_von(kultur)
                 if daten is None or not daten.mehrjaehrig or z is None or not z.bekannt:
                     continue
                 for t in range(s + 1, min(s + (z.ende - 1) // 12, len(saisons) - 1) + 1):
                     weiter = Kultur(kultur.name, fortsetzung=True)
-                    if not ergebnis[t] or weiter in saisons[t]:
+                    if weiter not in ergebnis[t] and (not ergebnis[t] or weiter in saisons[t]):
                         ergebnis[t].insert(0, weiter)
         return ergebnis
 
     # --- Auswahl für Dropdowns -----------------------------------------------
-    def fruehester_start(self, saisons: Saisons, s: int, k: int) -> tuple[int | None, str]:
+    def fruehester_start(self, saisons: Saisons, s: int, k: int,
+                         vorlauf: list[tuple[int, Kultur]] | None = None) -> tuple[int | None, str]:
         """Frühester Beetstart-Monat für Kultur k der Saison s. (None, Grund) wenn keine Kultur k möglich ist."""
         if k >= MAX_KULTUREN:
             return None, f"Höchstens {MAX_KULTUREN} Kulturen pro Saison."
         vorher = saisons[s][k - 1] if k > 0 else None
         if vorher is not None and vorher.monat is None and not vorher.fortsetzung:
             return None, f"Erst den Beetstart von {vorher.name} wählen."
-        ab, belegt = self._belegt_bis(saisons, s, k)
+        ab, belegt = self._belegt_bis(saisons, s, k, vorlauf)
         if ab is None or ab <= 1:
             return 1, ""
         if ab > 12:
@@ -390,14 +465,15 @@ class KomplexeRegeln:
 
     def kandidaten(self, saisons: Saisons, s: int, k: int) -> list[Pflanze]:
         """Pflanzen, die als Kultur k der Saison s empfohlen sind (Regeln und Zeit)."""
+        vorlauf = self.vorlauf(saisons)  # vor dem Kürzen, die Pflanzung steht weiter hinten
         saisons = [list(x) for x in saisons[:s + 1]]
         while len(saisons) <= s:
             saisons.append([])
         saisons[s] = saisons[s][:k]  # diese und spätere Kulturen nicht mitzählen
-        ab, _ = self.fruehester_start(saisons, s, k)
+        ab, _ = self.fruehester_start(saisons, s, k, vorlauf)
         if ab is None:
             return []
-        davor = self.posten(saisons)
+        davor = self.posten(saisons, vorlauf)
         ergebnis = []
         for pflanze in self.daten.pflanzen:
             monate = self.monate(pflanze, ab)

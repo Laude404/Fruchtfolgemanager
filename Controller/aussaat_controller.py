@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from PyQt6.QtCore import QTimer
 
-from models.kulturdaten import IM_BEET, MAX_JAHRE, MONATE, PFLANZUNG, Kulturdaten, monatsfarben, monatsname
+from models.kulturdaten import IM_BEET, MAX_JAHRE, MAX_WOCHEN, MONATE, PFLANZUNG, Kulturdaten, monatsfarben, monatsname
 from models.kulturfolge import Kultur, zelle_lesen
 from models.pflanzendaten import GRUENDUENGUNG, Pflanzendaten
 from Views.aussaattabelle_view import AussaattabelleView, KulturZeile
@@ -124,5 +124,5 @@ class AussaatController:
             return {"dauer": kultur.jahre or daten.ernte.jahre, "dauer_max": MAX_JAHRE, "dauer_jahre": True,
                     "dauer_vorgabe": daten.ernte.jahre}
         vorgabe = daten.erntewochen(kultur.monat)
-        return {"dauer": kultur.ernte or vorgabe, "dauer_max": daten.max_erntewochen(kultur.monat),
+        return {"dauer": kultur.ernte or vorgabe, "dauer_max": MAX_WOCHEN,
                 "dauer_vorgabe": vorgabe}
