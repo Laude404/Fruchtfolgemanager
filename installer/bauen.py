@@ -1,12 +1,14 @@
-"""Baut den Installer: python installer/bauen.py (unter Windows, Anleitung in installer/README.md).
+"""Baut den Installer: python installer/bauen.py (Anleitung in installer/README.md).
 
-Ergebnis in dist/: Fruchtfolgemanager-Setup.exe und die Prüfsumme dazu.
+Ergebnis in dist/: unter Windows Fruchtfolgemanager-Setup.exe und die Prüfsumme dazu,
+auf dem Mac eine ZIP mit Fruchtfolgemanager.app.
 """
 from __future__ import annotations
 
 import glob
 import hashlib
 import os
+import platform
 import shutil
 import subprocess
 import sys
@@ -55,6 +57,22 @@ def inno_setup() -> str:
     abbruch("Inno Setup wurde nicht gefunden. Download: https://jrsoftware.org/isdl.php")
 
 
+def mac_zip() -> str:
+    """Packt App, Anleitung, Lizenzen und Quellcode in eine ZIP. Sie läuft nur auf der Chip-Art, auf der gebaut wurde."""
+    chip = "Apple-Chip" if platform.machine() == "arm64" else "Intel"
+    ordner = os.path.join(DIST, "mac", app_info.NAME)
+    os.makedirs(ordner)
+    # ditto statt shutil: behält Verknüpfungen, Rechte und Signatur der App
+    ausfuehren("ditto", os.path.join(DIST, f"{app_info.NAME}.app"), os.path.join(ordner, f"{app_info.NAME}.app"))
+    for datei in (os.path.join(INSTALLER, "mac", "Zuerst lesen.txt"), os.path.join(WURZEL, "LICENSE"),
+                  os.path.join(DIST, "Quellcode.zip")):
+        shutil.copy(datei, ordner)
+    shutil.copytree(os.path.join(WURZEL, "Lizenzen"), os.path.join(ordner, "Lizenzen"))
+    ziel = os.path.join(DIST, f"{app_info.NAME}-Mac-{chip}.zip")
+    ausfuehren("ditto", "-c", "-k", "--keepParent", ordner, ziel)
+    return ziel
+
+
 def main() -> None:
     schritt(f"{app_info.NAME} {app_info.VERSION}")
     git_pruefen()
@@ -71,8 +89,14 @@ def main() -> None:
     ausfuehren("git", "archive", "--format=zip", f"--prefix={app_info.NAME}-{app_info.VERSION}/",
                "-o", os.path.join(DIST, "Quellcode.zip"), "HEAD")
 
+    if sys.platform == "darwin":
+        schritt("ZIP für den Mac packen")
+        ziel = mac_zip()
+        schritt("Fertig")
+        print(f"{ziel}\n{os.path.getsize(ziel) / 1024 / 1024:.0f} MB")
+        return
     if not iscc:
-        abbruch("Der Installer lässt sich nur unter Windows bauen. Die App selbst liegt in dist/.")
+        abbruch("Der Installer lässt sich nur unter Windows und auf dem Mac bauen. Die App selbst liegt in dist/.")
     schritt("Installer bauen (Inno Setup)")
     ausfuehren(iscc, "/Qp", f"/DAppName={app_info.NAME}", f"/DAppVersion={app_info.VERSION}",
                f"/DAppWebseite={app_info.WEBSEITE}", os.path.join(INSTALLER, "Fruchtfolgemanager.iss"))

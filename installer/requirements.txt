@@ -1,2 +1,3 @@
 # Nur zum Bauen des Installers, zusätzlich zu ../requirements.txt
 pyinstaller==6.22.3
+pillow==13.0.0; sys_platform == "darwin"

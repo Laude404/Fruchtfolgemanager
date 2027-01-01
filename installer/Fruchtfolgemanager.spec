@@ -1,4 +1,4 @@
-# PyInstaller: baut dist/Fruchtfolgemanager/ (Ordner mit .exe). Aufruf über installer/bauen.py.
+# PyInstaller: baut dist/Fruchtfolgemanager/ (Ordner mit .exe), auf dem Mac dazu Fruchtfolgemanager.app. Aufruf über installer/bauen.py.
 import os
 import sys
 
@@ -49,4 +49,17 @@ exe = EXE(
     console=False,
     upx=False,  # gepackte Dateien melden Virenscanner häufiger
 )
-COLLECT(exe, a.binaries, a.datas, name=app_info.NAME, upx=False)
+sammlung = COLLECT(exe, a.binaries, a.datas, name=app_info.NAME, upx=False)
+if sys.platform == "darwin":
+    BUNDLE(
+        sammlung,
+        name=f"{app_info.NAME}.app",
+        icon=aus_wurzel("style", "icons", "Logo_alphakanal_rund.png"),  # Pillow macht daraus ein Mac-Symbol
+        bundle_identifier="io.github.laude404.fruchtfolgemanager",
+        version=app_info.VERSION,
+        info_plist={
+            "CFBundleDevelopmentRegion": "de",
+            "LSMinimumSystemVersion": "14.0",  # verlangt PyQt6
+            "NSHumanReadableCopyright": app_info.COPYRIGHT,
+        },
+    )

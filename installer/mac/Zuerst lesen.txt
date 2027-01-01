@@ -1,0 +1,18 @@
+Fruchtfolgemanager für den Mac (Testversion)
+
+Voraussetzung: macOS 14 oder neuer.
+
+Installieren
+1. „Fruchtfolgemanager“ (das Programm) in den Ordner „Programme“ ziehen.
+2. Doppelklicken. Der Mac meldet, dass er die App nicht überprüfen kann.
+   Das liegt daran, dass sie nicht bei Apple angemeldet ist. Auf „Fertig“ klicken.
+3. Apfel-Menü > Systemeinstellungen > Datenschutz & Sicherheit öffnen und nach unten scrollen.
+4. Neben dem Hinweis auf „Fruchtfolgemanager“ auf „Dennoch öffnen“ klicken und bestätigen.
+Ab dann startet die App ganz normal.
+
+Projekte
+Projektdateien (.ffm) in der App über das Menü öffnen. Ein Doppelklick auf die Datei geht auf dem Mac noch nicht.
+
+Fragen und Fehler: fruchtfolge.manager@gmail.com
+
+Freie Software unter der GPLv3, siehe LICENSE und Lizenzen. Der Quellcode liegt in Quellcode.zip.
